@@ -2,13 +2,16 @@ const cheerio = require("cheerio");
 
 // Goodreads retired its public shelf RSS feeds on 2026-10-28: every
 // /review/list_rss/ URL now returns 404 and the shelf pages ask for a sign in.
-// Two signed-out pages are still public and are read instead:
-//   - the profile, which shows up to three currently-reading books;
+// What is still public, signed out:
+//   - each shelf's embeddable widget, which lists every currently-reading book
+//     with its author, and gives full titles for the read shelf;
+//   - the profile, which shows only three currently-reading books and is the
+//     fallback if the widget fails;
 //   - Year in Books, which lists the books read in a year, oldest first, but
 //     without read dates, ratings or reviews, and by short title ("Valve",
 //     not "Valve: Handbook for New Employees").
-// The read shelf's embeddable widget is public too, and is read for the full
-// titles only; if it fails, the short ones stay.
+// The read shelf's widget is used for full titles only, since it has no read
+// dates and Year in Books decides what was read; if it fails, short titles stay.
 // So "Last Read" now shows title and author only; the widget already hides
 // the rating, date and review when they're empty.
 
@@ -27,11 +30,12 @@ module.exports = async function () {
   const userId = process.env.GOODREADS_USER_ID || "8143905";
   const year = new Date(Date.now() + ISTANBUL_OFFSET_MS).getUTCFullYear();
 
-  const [currentlyReading, thisYear, fullTitles] = await Promise.all([
+  const [currentlyReading, thisYear, readShelf] = await Promise.all([
     fetchCurrentlyReading(userId),
     fetchYearInBooks(userId, year),
-    fetchFullTitles(userId),
+    fetchShelfWidget(userId, "read", { num_books: "20", sort: "date_read", order: "d" }),
   ]);
+  const fullTitles = new Map(readShelf.map((book) => [book.id, book.title]));
 
   // Early in a year there may be fewer than five books; top up from last year.
   let read = thisYear;
@@ -50,7 +54,18 @@ module.exports = async function () {
   return { currentlyReading, read };
 };
 
+// Every book on the shelf, most recently added first; the profile shows three.
 async function fetchCurrentlyReading(userId) {
+  const books = await fetchShelfWidget(userId, "currently-reading", {
+    num_books: "50",
+    sort: "date_added",
+    order: "d",
+  });
+  if (books.length > 0) return books.map(({ title, author, link }) => ({ title, author, link }));
+  return fetchCurrentlyReadingFromProfile(userId);
+}
+
+async function fetchCurrentlyReadingFromProfile(userId) {
   try {
     const $ = cheerio.load(await fetchTextRetrying(`${BASE_URL}/user/show/${userId}`));
     return $("#currentlyReadingReviews .Updates")
@@ -100,32 +115,36 @@ async function fetchYearInBooks(userId, year) {
   }
 }
 
-// Full titles by Goodreads book ID, from the read shelf's widget: a script that
-// assigns its HTML to a single-quoted string.
-async function fetchFullTitles(userId) {
+// A shelf's embeddable widget: a script that assigns its HTML to a
+// single-quoted string. Returns [{ id, title, author, link }], or [] on failure.
+// The cover image is named by the book ID, which the widget's links (to Onur's
+// review) don't carry.
+async function fetchShelfWidget(userId, shelf, options) {
   try {
     // Goodreads caches the widget by widget_id, so each build asks with its own.
-    const params = new URLSearchParams({
-      shelf: "read",
-      num_books: "20",
-      sort: "date_read",
-      order: "d",
-      widget_id: `build${Date.now()}`,
-    });
+    const params = new URLSearchParams({ shelf, ...options, widget_id: `build${Date.now()}` });
     const js = await fetchText(`${BASE_URL}/review/custom_widget/${userId}.x?${params}`);
     const literal = js.match(/widget_code\s*=\s*'((?:[^'\\]|\\.)*)'/);
     if (!literal) throw new Error("no widget_code");
     const $ = cheerio.load(literal[1].replace(/\\(.)/g, (_, c) => (c === "n" ? "\n" : c)));
-    const titles = new Map();
-    $('img[src*="/books/"]').each((_, img) => {
-      const id = ($(img).attr("src") || "").match(/\/books\/\d+[a-z]\/(\d+)[._]/);
-      const title = ($(img).attr("alt") || "").trim();
-      if (id && title) titles.set(id[1], title);
-    });
-    return titles;
+    return $('[class^="gr_custom_each_container"]')
+      .map((_, el) => {
+        const item = $(el);
+        const img = item.find('img[src*="/books/"]');
+        const id = ((img.attr("src") || "").match(/\/books\/\d+[a-z]\/(\d+)[._]/) || [])[1];
+        const title = (item.find('[class^="gr_custom_title"] a').text() || img.attr("alt") || "").trim();
+        return {
+          id,
+          title,
+          author: item.find('[class^="gr_custom_author"] a').first().text().trim(),
+          link: id ? `${BASE_URL}/book/show/${id}` : "",
+        };
+      })
+      .get()
+      .filter((book) => book.id && book.title);
   } catch (e) {
-    console.warn("[data] Failed to fetch Goodreads full titles:", e.message);
-    return new Map();
+    console.warn(`[data] Failed to fetch Goodreads ${shelf} widget:`, e.message);
+    return [];
   }
 }
 
@@ -143,7 +162,8 @@ async function fetchText(url) {
 
 // Tried once more when the request never answered (timeout or dropped
 // connection); an HTTP error is an answer and isn't retried. Used for the
-// profile and Year in Books; the widget only adds subtitles and keeps one try.
+// profile and Year in Books; the widget keeps one try, since the profile backs
+// it up for currently reading and it only adds subtitles for read.
 async function fetchTextRetrying(url) {
   try {
     return await fetchText(url);

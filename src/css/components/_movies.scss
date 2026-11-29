@@ -51,6 +51,8 @@
     color: $c-base__02;
     display: block;
     margin-bottom: 0.3rem;
+    // One-word titles ("Happythankyoumoreplease") are wider than the poster.
+    overflow-wrap: anywhere;
 }
 
 .c-movies__rating {
