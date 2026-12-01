@@ -133,6 +133,36 @@ test("Nebuu: add, move and delete blocks, upload an image, publish", async ({ pa
   await expect(page.locator('#highlights img[src*="/api/media-dev/media/work/nebuu/cards-"]')).toHaveCount(1);
 });
 
+test("Nebuu: a GIF becomes a looping clip with a poster, paused by its button without opening the viewer", async ({ page }) => {
+  test.setTimeout(120_000);
+  await signIn(page, "/admin/work/nebuu/");
+  await page.locator('[data-block="highlights"] button[aria-expanded]').first().click();
+  const cards = page.locator('[data-image="cards"]');
+  await cards.locator("button[aria-expanded]").click();
+  await cards.getByLabel("Upload image").setInputFiles("e2e-admin/fixtures/clip.gif");
+  await expect(cards.getByText("Motion", { exact: true })).toBeVisible({ timeout: 90_000 });
+  await publish(page);
+
+  await page.goto("/work/nebuu/");
+  const video = page.locator("#highlights video[poster]");
+  await expect(video).toHaveCount(1);
+  await expect(video).toHaveAttribute("src", /\.mp4$/);
+  await expect(video).toHaveAttribute("poster", /.+/);
+
+  // The pause button sits above the viewer opener: a real click must pause the
+  // clip and leave the viewer closed.
+  await video.hover({ force: true });
+  await page.getByRole("button", { name: "Pause animation" }).click();
+  await expect(page.getByRole("button", { name: "Play animation" })).toBeVisible();
+  expect(await video.evaluate((el: HTMLVideoElement) => el.paused)).toBe(true);
+  await expect(page).not.toHaveURL(/fig=/);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // Selected work shows stills only.
+  await page.goto("/");
+  await expect(page.locator("#selected-work video")).toHaveCount(0);
+});
+
 // A cancelable beforeunload, as closing the tab sends: true when the page asks.
 const asksBeforeUnload = (page: Page) =>
   page.evaluate(() => {
