@@ -56,8 +56,15 @@ export function MotionView({
       const next = manual.current !== "pause" && allowed && inView && !hidden;
       if (next === want) return;
       want = next;
-      if (next) video.play()?.catch(() => {});
-      else video.pause();
+      if (next) {
+        // A refused play (iOS Low Power Mode) must not leave the button saying
+        // "Pause": undo the wish so one tap plays, and a tap then counts as manual.
+        video.play()?.catch(() => {
+          if (!want) return;
+          want = false;
+          setPlaying(false);
+        });
+      } else video.pause();
       setPlaying(next);
     };
     sync.current = apply;

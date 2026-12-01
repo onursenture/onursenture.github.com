@@ -16,11 +16,13 @@ export const maxDuration = 300;
 const STATUS = { unauthorized: 401, unavailable: 503 } as const;
 
 export async function POST(request: Request) {
-  let input: { source?: unknown; slug?: unknown; imageId?: unknown };
+  let input: { source?: unknown; slug?: unknown; imageId?: unknown } = {};
   try {
-    input = await request.json();
+    const body: unknown = await request.json();
+    // `null`, a number or an array has no fields; treat it as empty so auth and validation answer.
+    if (typeof body === "object" && body !== null && !Array.isArray(body)) input = body;
   } catch {
-    input = {};
+    // Not JSON: same as empty.
   }
   const source = typeof input.source === "string" ? input.source : "";
   const slug = typeof input.slug === "string" ? input.slug : "";

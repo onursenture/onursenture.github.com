@@ -100,6 +100,18 @@ describe("MotionView", () => {
     expect(button(host).getAttribute("aria-label")).toBe("Play animation");
   });
 
+  it("goes back to Play animation when the browser refuses to play, and one tap retries", async () => {
+    const host = motion();
+    play.mockImplementationOnce(() => Promise.reject(new Error("NotAllowedError")));
+    await act(async () => {
+      see(1);
+    });
+    expect(button(host).getAttribute("aria-label")).toBe("Play animation");
+    act(() => button(host).click());
+    expect(play).toHaveBeenCalledTimes(2);
+    expect(button(host).getAttribute("aria-label")).toBe("Pause animation");
+  });
+
   it("does not autoplay under reduced motion, and Play still works", () => {
     reduced = true;
     const host = motion();

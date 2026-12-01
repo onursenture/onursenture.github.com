@@ -39,10 +39,11 @@ function clipKind(file: File): { type: string; extension: string } | null {
 }
 
 // Sends the original to Blob (or the local route) and returns where it is.
-async function sendSource(file: File, type: string, pathname: string, mode: "blob" | "local", target: { slug: string; imageId: string }): Promise<{ source: string } | UploadResult> {
+// Clips (up to 100 MB) go up in parts so one dropped connection doesn't lose the lot.
+async function sendSource(file: File, type: string, pathname: string, mode: "blob" | "local", target: { slug: string; imageId: string }, multipart = false): Promise<{ source: string } | UploadResult> {
   if (mode === "blob") {
     try {
-      const blob = await upload(pathname, file, { access: "public", handleUploadUrl: "/api/admin/upload/", contentType: type });
+      const blob = await upload(pathname, file, { access: "public", handleUploadUrl: "/api/admin/upload/", contentType: type, ...(multipart ? { multipart: true } : {}) });
       return { source: blob.url };
     } catch (e) {
       // The Blob client hides the token route's status in a generic error, so
@@ -70,13 +71,20 @@ async function uploadClip(file: File, kind: { type: string; extension: string },
   } catch {
     // Let the server decide.
   }
-  const sent = await sendSource(file, kind.type, `uploads/${target.slug}/${target.imageId}.${kind.extension}`, mode, target);
+  const sent = await sendSource(file, kind.type, `uploads/${target.slug}/${target.imageId}.${kind.extension}`, mode, target, true);
   if (!("source" in sent)) return sent;
   onPhase?.("processing");
   const response = await fetch("/api/admin/process-video/", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ source: sent.source, ...target }) });
   if (response.status === 401) return { status: "unauthorized" };
   if (response.status === 503) return { status: "unavailable" };
-  return (await response.json()) as UploadResult;
+  // A 504 from the platform means the transcode ran out of time; its error page is HTML.
+  if (response.status === 504) return refused("Processing took too long. Try a shorter or smaller clip.", target.slug, target.imageId);
+  if (!response.ok || !(response.headers.get("content-type") ?? "").includes("application/json")) return { status: "unavailable" };
+  try {
+    return (await response.json()) as UploadResult;
+  } catch {
+    return { status: "unavailable" };
+  }
 }
 
 // Checks the file in the browser first (type, size, 16:10), so a wrong file

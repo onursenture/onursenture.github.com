@@ -95,6 +95,21 @@ describe("POST /api/admin/process-video", () => {
     expect(await response.json()).toMatchObject({ status: "invalid" });
   });
 
+  it("answers 401 to an anonymous JSON null body instead of throwing", async () => {
+    mocks.isAdmin.mockResolvedValue(false);
+    setup(Buffer.alloc(0));
+    const response = await post(null);
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ status: "unauthorized" });
+  });
+
+  it("treats a JSON null body from an admin as an invalid request", async () => {
+    setup(Buffer.alloc(0));
+    const response = await post(null);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ status: "invalid" });
+  });
+
   it("reads the source with the motion cap", async () => {
     const { storage } = setup(Buffer.alloc(0));
     await post(input);

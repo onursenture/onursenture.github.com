@@ -78,6 +78,28 @@ describe("uploadImage with clips", () => {
     expect(await uploadImage(clip("a.mp4", "video/mp4"), target, "blob")).toEqual({ status: "unavailable" });
   });
 
+  it("maps a 504 from the video route to a friendly invalid issue", async () => {
+    fetchMock.mockResolvedValue(new Response("<html>An error occurred</html>", { status: 504, headers: { "content-type": "text/html" } }));
+    expect(await uploadImage(clip("a.mp4", "video/mp4"), target, "blob")).toMatchObject({
+      status: "invalid",
+      issues: [{ message: "Processing took too long. Try a shorter or smaller clip." }],
+    });
+  });
+
+  it("maps a non-JSON or non-ok answer to unavailable", async () => {
+    fetchMock.mockResolvedValue(new Response("<html>Bad gateway</html>", { status: 502, headers: { "content-type": "text/html" } }));
+    expect(await uploadImage(clip("a.mp4", "video/mp4"), target, "blob")).toEqual({ status: "unavailable" });
+    fetchMock.mockResolvedValue(new Response("<html>ok?</html>", { status: 200, headers: { "content-type": "text/html" } }));
+    expect(await uploadImage(clip("a.mp4", "video/mp4"), target, "blob")).toEqual({ status: "unavailable" });
+  });
+
+  it("uploads clips in parts but stills in one piece", async () => {
+    await uploadImage(clip("a.mp4", "video/mp4"), target, "blob");
+    expect(upload).toHaveBeenLastCalledWith(expect.any(String), expect.any(File), expect.objectContaining({ multipart: true }));
+    await uploadImage(new File([new Uint8Array(1)], "a.png", { type: "image/png" }), target, "blob");
+    expect(upload.mock.lastCall![2]).not.toHaveProperty("multipart");
+  });
+
   it("posts a clip to the local route in local mode", async () => {
     fetchMock.mockResolvedValueOnce(Response.json({ source: "local://x" })).mockResolvedValueOnce(Response.json({ status: "ok", key: entry.key, entry }));
     await uploadImage(clip("a.webm", "video/webm"), target, "local");
