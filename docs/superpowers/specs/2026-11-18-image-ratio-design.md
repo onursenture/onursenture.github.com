@@ -1,8 +1,11 @@
-# Product-page images of any ratio — design
+# Product-page images and clips of any ratio — design
 
-Date: 2026-11-18 · Branch `claude/image-ratio` from `v2` (a3cc58b) · Mockup: `2026-11-18-image-ratio-mockups/mockup.html` (open next to `countdo-appstore.jpg`)
+Date: 2026-11-18, resumed and extended to clips 2026-12-01 · Branch `claude/any-ratio` from `v2` (7d4278b) · Mockup: `2026-11-18-image-ratio-mockups/mockup.html` (open next to `countdo-appstore.jpg`)
 
 ## Why
+
+**2026-12-01:** Onur could not upload his first clips: they were narrower than the 960px motion rule shipped in PR #46. He asked for admin tools that help instead of refusing, and chose to resume this design for images and clips together, with off-ratio media shown in the 16:10 slot on the dither wash (Frame) by default.
+
 
 Product-page images must be 16:10 within ±1% and at least 1280px wide (`lib/media/rules.ts`, `checkDimensions`). Preparing every image to that shape slows Onur down, and some material cannot meet it at all: a 2013 iPhone screenshot of count.do in the App Store is 640×960. Onur wants to upload any ratio and choose, with a preview, whether the image sits inside the familiar 16:10 slot or shows at its own shape.
 
@@ -54,3 +57,12 @@ Product-page images must be 16:10 within ±1% and at least 1280px wide (`lib/med
 - The exact Natural height cap and how the intrinsic-size cap is expressed in CSS.
 - Viewer thumbnails (`aspect-[4/3]`, cover) may stay as they are.
 - Whether the local preview is an object URL or a canvas.
+
+## Clips (added 2026-12-01)
+
+Motion media (PR #46, `docs/superpowers/specs/2026-12-01-motion-media-design.md`) follows the same model:
+
+- **Rule.** Clips take any ratio from 1:3 to 3:1 and any width from 320px, like images. The physical limits stay: 60 s, 100 MB. Under 1280px the admin shows the same warning line; nothing is refused for size or shape inside those bounds. `checkMotionDimensions` and `MOTION_MIN_WIDTH` (960) go away in favour of the shared rule.
+- **Transcode.** The output's longer side is capped at 1920px (today: width capped at 1920), so a portrait phone recording (e.g. 886×1920) keeps its full height; never upscaled, even dimensions as today.
+- **Display.** The same `WorkImage.display` setting applies: Frame (default; the `<video>` contained in the 16:10 slot, inset 7%, on the dither wash, never drawn larger than its own pixels) or Natural (own ratio, height cap). 16:10 clips fill the slot as today. Selected work pins stay Frame and show the poster. The pause button sits on the clip's own corner, not the slot's.
+- **Admin preview.** The Frame/Natural cards draw the picked clip itself (a muted looping `<video>` from an object URL; a GIF as `<img>`), so Onur sees the result before processing finishes.
