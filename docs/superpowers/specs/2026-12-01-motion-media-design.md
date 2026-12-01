@@ -75,7 +75,7 @@ Onur wants to put moving things — GIFs, screen recordings, short clips — int
 
 ### Tests
 
-- Unit: rules (types, 960px, 60 s, 100 MB), record mapping, `deleteRenditions` with video.
+- Unit: rules (types, 960px, 60 s, 100 MB), record mapping.
 - Processing test with tiny fixture GIF and MP4 (local storage) asserting MP4 output props via ffprobe and poster renditions.
 - UI: MotionView reduced-motion and pause behaviour; Selected work renders a still for motion pins.
 - e2e:admin: upload a fixture GIF into a block, publish, page shows a `<video>`.
