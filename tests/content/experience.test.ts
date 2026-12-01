@@ -39,7 +39,7 @@ describe("experience", () => {
     }
   });
 
-  it("nests the nine Orkestra products, newest first, each linked to its page with the page's title and kind", () => {
+  it("nests the eleven Orkestra products, newest first, each linked to its page with the page's title and kind", () => {
     const orkestra = experience.find((e) => e.org === "orkestra")!;
     expect(orkestra.children.map((c) => c.title)).toEqual([
       "Nebuu",
@@ -49,6 +49,8 @@ describe("experience", () => {
       "Harf Marf",
       "Beatografi",
       "count.do",
+      "PLY",
+      "Akorlar",
       "Maç Kaçta",
       "Gonna",
     ]);

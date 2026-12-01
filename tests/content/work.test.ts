@@ -90,7 +90,7 @@ describe("content/work", () => {
 
   const orkestra = () => productPages.filter((p) => p.org === "orkestra");
 
-  it("lists the nine Orkestra pages after PrimeTek, newest first", () => {
+  it("lists the eleven Orkestra pages after PrimeTek, newest first", () => {
     expect(productSlugs(repoSite()).slice(6)).toEqual([
       "nebuu",
       "rebound-line",
@@ -99,10 +99,12 @@ describe("content/work", () => {
       "harf-marf",
       "beatografi",
       "countdo",
+      "ply",
+      "akorlar",
       "mac-kacta",
       "gonna",
     ]);
-    expect(orkestra()).toHaveLength(9);
+    expect(orkestra()).toHaveLength(11);
   });
 
   it("states Role, Years, At and Platform on every Orkestra page", () => {
@@ -114,7 +116,7 @@ describe("content/work", () => {
 
   it("puts a sourced then block only on the pages a source backs", () => {
     const withThen = productPages.filter((p) => p.blocks[0].kind === "then").map((p) => p.slug);
-    expect(withThen).toEqual(["nebuu", "beatografi", "countdo", "gonna"]);
+    expect(withThen).toEqual(["nebuu", "beatografi", "countdo", "ply", "gonna"]);
     for (const page of productPages) {
       const [first] = page.blocks;
       if (first.kind === "then") expect(first.sources?.length, page.slug).toBeGreaterThan(0);
@@ -131,6 +133,8 @@ describe("content/work", () => {
       "harf-marf": ["App Store"],
       beatografi: [],
       countdo: ["count.do Remastered"],
+      ply: [],
+      akorlar: ["App Store"],
       "mac-kacta": [],
       gonna: [],
     });
@@ -140,6 +144,7 @@ describe("content/work", () => {
     const text = (slug: string) => JSON.stringify(productPageView(repoSite(), slug, findImage));
     expect(text("nebuu")).toContain("#1 in Turkey's word-game category in 2014");
     expect(text("countdo")).toContain("more than 300,000 users by December 2014");
+    expect(text("ply")).toContain("more than 20,000 users by December 2014");
     expect(text("harf-marf")).toContain("15,000 players by June 2017");
     expect(text("gonna")).toContain("#1 in New Social Networking on the Turkish App Store in March 2013");
   });
