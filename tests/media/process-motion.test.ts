@@ -78,6 +78,13 @@ describe("processMotion", () => {
     expect(storage.files.size).toBe(0);
   });
 
+  it("gives up with a friendly reason when the time budget is spent", async () => {
+    const storage = memory();
+    const result = await processMotion(await clip({ size: "960x600", seconds: 1, format: "mp4" }), target, storage, now, { timeoutMs: 1 });
+    expect(result).toEqual({ ok: false, reason: "The clip took too long to process. Try a shorter or smaller clip." });
+    expect(storage.files.size).toBe(0);
+  });
+
   it("refuses bytes that are not a clip", async () => {
     const storage = memory();
     expect(await processMotion(Buffer.from("definitely not a video"), target, storage, now)).toEqual({

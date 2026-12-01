@@ -3,12 +3,18 @@ import { mkdtemp, rm, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { MediaRecord } from "@/lib/content/store";
-import { MotionUnreadable, extractPoster, probeMotion, transcodeMotion } from "./ffmpeg";
+import { MotionTimeout, MotionUnreadable, extractPoster, probeMotion, transcodeMotion } from "./ffmpeg";
 import { processImageWith, type UploadTarget } from "./process";
 import { checkMotionDimensions, checkMotionDuration } from "./rules";
 import type { MediaStorage } from "./storage";
 
 const UNREADABLE = "The file is not a readable clip.";
+const TOO_SLOW = "The clip took too long to process. Try a shorter or smaller clip.";
+
+// One wall-clock budget for probe + transcode + poster together, shorter than
+// the route's 300 s maxDuration. If Vercel killed the function instead, the
+// route's finally would never run and the original would stay in Blob.
+export const PROCESS_BUDGET_MS = 240_000;
 
 // Turns an uploaded clip (GIF, MP4, MOV, WebM) into one MP4 plus the poster's
 // AVIF/JPEG renditions under the same key. Every check runs before the first
@@ -18,7 +24,10 @@ export async function processMotion(
   target: UploadTarget,
   storage: MediaStorage,
   now: Date,
+  options: { timeoutMs?: number } = {},
 ): Promise<{ ok: true; record: MediaRecord } | { ok: false; reason: string }> {
+  const deadline = Date.now() + (options.timeoutMs ?? PROCESS_BUDGET_MS);
+  const left = () => ({ timeoutMs: deadline - Date.now() });
   const dir = await mkdtemp(join(tmpdir(), "motion-"));
   try {
     const source = join(dir, "source");
@@ -27,7 +36,7 @@ export async function processMotion(
 
     let probe;
     try {
-      probe = await probeMotion(source);
+      probe = await probeMotion(source, left());
     } catch (error) {
       if (error instanceof MotionUnreadable) return { ok: false, reason: UNREADABLE };
       throw error;
@@ -38,10 +47,10 @@ export async function processMotion(
     const badSize = checkMotionDimensions(probe.width, probe.height);
     if (badSize) return { ok: false, reason: badSize };
 
-    const size = await transcodeMotion(source, output, probe);
+    const size = await transcodeMotion(source, output, probe, left());
     let mp4Probe;
     try {
-      mp4Probe = await probeMotion(output);
+      mp4Probe = await probeMotion(output, left());
     } catch (error) {
       if (error instanceof MotionUnreadable) return { ok: false, reason: UNREADABLE };
       throw error;
@@ -49,7 +58,7 @@ export async function processMotion(
     const mp4TooLong = checkMotionDuration(mp4Probe.durationMs);
     if (mp4TooLong) return { ok: false, reason: mp4TooLong };
 
-    const poster = await extractPoster(source, probe);
+    const poster = await extractPoster(source, probe, left());
     const key = `media/work/${target.slug}/${target.imageId}-${createHash("sha256").update(input).digest("hex").slice(0, 8)}`;
     // Dimensions were checked on the probe; the poster has the same frame.
     const image = await processImageWith(poster, { key: () => key, check: () => null }, storage, now);
@@ -61,6 +70,9 @@ export async function processMotion(
       ok: true,
       record: { ...image.record, video: { url, width: size.width, height: size.height, durationMs: mp4Probe.durationMs, bytes: mp4.length } },
     };
+  } catch (error) {
+    if (error instanceof MotionTimeout) return { ok: false, reason: TOO_SLOW };
+    throw error;
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

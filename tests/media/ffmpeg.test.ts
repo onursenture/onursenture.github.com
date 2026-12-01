@@ -5,7 +5,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { extractPoster, ffmpegPath, MotionUnreadable, probeMotion, transcodeMotion } from "@/lib/media/ffmpeg";
+import { extractPoster, ffmpegPath, MotionTimeout, MotionUnreadable, probeMotion, transcodeMotion } from "@/lib/media/ffmpeg";
 import { makeClip } from "../helpers/motion-fixtures";
 
 const run = promisify(execFile);
@@ -28,6 +28,11 @@ describe("probeMotion", () => {
     const p = await probeMotion(await makeClip(dir, { size: "960x600", seconds: 1, format: "mp4" }));
     expect(p).toMatchObject({ width: 960, height: 600, hdr: false, hasAudio: false });
     expect(Math.abs(p.durationMs - 1000)).toBeLessThanOrEqual(100);
+  });
+
+  it("reads the frame rate", async () => {
+    const p = await probeMotion(await makeClip(dir, { size: "960x600", seconds: 1, format: "mp4" }));
+    expect(p.fps).toBe(25);
   });
 
   it("detects audio", async () => {
@@ -90,6 +95,19 @@ describe("transcodeMotion", () => {
     expect((info as { stderr: string }).stderr).toContain("High");
   });
 
+  it("downsizes a 2560x1600 HLG source to 1920x1200 bt709", async () => {
+    const { size, output } = await transcode(await makeClip(dir, { size: "2560x1600", seconds: 1, format: "mov", hlg: true }));
+    expect(size).toEqual({ width: 1920, height: 1200 });
+    expect(await probeMotion(output)).toMatchObject({ width: 1920, height: 1200, hdr: false });
+    const info = await run(ffmpegPath(), ["-hide_banner", "-i", output]).catch((e: { stderr: string }) => e);
+    expect((info as { stderr: string }).stderr).toContain("bt709");
+  });
+
+  it("leaves a low frame rate alone", async () => {
+    const { output } = await transcode(await makeClip(dir, { size: "960x600", seconds: 1, format: "mp4" }));
+    expect((await probeMotion(output)).fps).toBe(25);
+  });
+
   it("outputs the displayed orientation of a rotated source", async () => {
     const { size } = await transcode(await makeClip(dir, { size: "1920x1200", seconds: 1, format: "mp4", rotate90: true }));
     expect(size).toEqual({ width: 1200, height: 1920 });
@@ -99,9 +117,17 @@ describe("transcodeMotion", () => {
     const src = join(dir, "60.mp4");
     await run(ffmpegPath(), ["-v", "error", "-f", "lavfi", "-i", "testsrc2=size=960x600:rate=60:duration=1", "-pix_fmt", "yuv420p", src]);
     const { output } = await transcode(src);
-    const info = await run(ffmpegPath(), ["-hide_banner", "-i", output]).catch((e: { stderr: string }) => e);
-    const fps = Number(/([\d.]+) fps/.exec((info as { stderr: string }).stderr)?.[1]);
+    expect((await probeMotion(src)).fps).toBe(60);
+    const fps = (await probeMotion(output)).fps;
+    expect(fps).toBeGreaterThan(0);
     expect(fps).toBeLessThanOrEqual(30);
+  });
+});
+
+describe("run limit", () => {
+  it("kills ffmpeg and throws MotionTimeout when the budget is spent", async () => {
+    const src = await makeClip(dir, { size: "960x600", seconds: 1, format: "mp4" });
+    await expect(probeMotion(src, { timeoutMs: 1 })).rejects.toBeInstanceOf(MotionTimeout);
   });
 });
 
