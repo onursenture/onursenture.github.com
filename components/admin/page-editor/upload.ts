@@ -32,7 +32,7 @@ const CLIP_EXTENSIONS: Record<string, { type: string; extension: string }> = {
 
 // The clip's content type and file extension, or null for a still. Some
 // browsers hand over a .mov with no type at all, so the extension decides then.
-function clipKind(file: File): { type: string; extension: string } | null {
+export function clipKind(file: File): { type: string; extension: string } | null {
   if (isMotionType(file.type)) return Object.values(CLIP_EXTENSIONS).find((kind) => kind.type === file.type) ?? null;
   if (file.type !== "") return null;
   return CLIP_EXTENSIONS[file.name.split(".").pop()?.toLowerCase() ?? ""] ?? null;

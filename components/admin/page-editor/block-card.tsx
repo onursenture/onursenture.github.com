@@ -12,6 +12,7 @@ import { AddButton, IssueText, PairsField, ParagraphsField, RemoveButton, TextFi
 import { useConfirm } from "../confirm-dialog";
 import { SortableList } from "../sortable-list";
 import { useKeyedList } from "../use-keyed-list";
+import type { MediaPreview } from "./display-choice";
 import { ImageCard } from "./image-card";
 
 export function blockLabel(block: Block): string {
@@ -48,6 +49,9 @@ export interface BlockCardProps {
   revealed?: IssueTarget | null;
   // Task 12: renders the upload area for one image.
   renderUpload?: (image: WorkImage, update: (image: WorkImage) => void) => ReactNode;
+  // Files picked this session, by image id, and the way to drop one.
+  previews?: Record<string, MediaPreview>;
+  onPreviewDiscard?: (imageId: string) => void;
   onToggle: () => void;
   onChange: (block: Block) => void;
   onRemove: () => void;
@@ -172,6 +176,8 @@ function ImagesField(props: BlockCardProps & { block: Extract<Block, { kind: "im
               takenIds={reserved.filter((id) => id !== image.id)}
               issues={[...issuesAt(issues, docKey, `${block.id}/${image.id}`), ...issuesAt(issues, docKey, `blocks/${blockIndex}/images/${index}`)]}
               uploadSlot={props.renderUpload?.(image, update)}
+              preview={props.previews?.[image.id]}
+              onPreviewDiscard={() => props.onPreviewDiscard?.(image.id)}
               onChange={update}
               onRemove={async () => {
                 const question = image.pin ? `Remove ${image.caption || image.id}? It leaves Selected work.` : `Remove ${image.caption || image.id}?`;

@@ -27,6 +27,10 @@ export interface MediaFigureProps {
   className?: string;
 }
 
+// The classes a contained (Frame or Natural) media element wears, shared with
+// the admin's preview cards so they draw like the page.
+export const CONTAINED_MEDIA_CLASS = "block h-auto border object-contain";
+
 export type FigureDrawing = "fill" | "frame" | "natural";
 
 // The pixels a media item is drawn from: a clip's own size (its poster shares
@@ -49,7 +53,7 @@ export function figureDrawing(media: ImageView, forceFrame = false): FigureDrawi
 
 // Frame: the media is contained in the slot's inset box (a size container, so
 // cq units are the box's own size), centred, never larger than its own pixels.
-function frameStyle({ width, height }: { width: number; height: number }): CSSProperties {
+export function frameStyle({ width, height }: { width: number; height: number }): CSSProperties {
   return {
     width: `min(100cqw, calc(100cqh * ${width / height}))`,
     maxWidth: width,
@@ -60,7 +64,7 @@ function frameStyle({ width, height }: { width: number; height: number }): CSSPr
 
 // Natural: own ratio, a reserved box before load, never wider than its own
 // pixels, the cell, or what the 70dvh height cap allows at its ratio.
-function naturalStyle({ width, height }: { width: number; height: number }): CSSProperties {
+export function naturalStyle({ width, height }: { width: number; height: number }): CSSProperties {
   return {
     width: `min(${width}px, calc(70dvh * ${width / height}))`,
     maxWidth: "100%",
@@ -88,13 +92,11 @@ export function MediaFigure({ media, sizes, ratio, label, bare = false, fit = fa
   // The viewer and its thumbnails keep their own boxes.
   const drawing = fit || ratio ? "fill" : figureDrawing(media, frame);
   const mediaClass =
-    drawing === "frame"
-      ? "block h-auto border object-contain"
-      : drawing === "natural"
-        ? "block h-auto border object-contain"
-        : fit
-          ? "mx-auto max-h-[62dvh] w-auto max-w-full border object-contain"
-          : cx("w-full border object-cover object-top", ratio ?? "aspect-[16/10]");
+    drawing !== "fill"
+      ? CONTAINED_MEDIA_CLASS
+      : fit
+        ? "mx-auto max-h-[62dvh] w-auto max-w-full border object-contain"
+        : cx("w-full border object-cover object-top", ratio ?? "aspect-[16/10]");
   const style = size ? (drawing === "frame" ? frameStyle(size) : drawing === "natural" ? naturalStyle(size) : undefined) : undefined;
 
   let content: ReactNode = null;
