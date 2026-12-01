@@ -10,8 +10,9 @@ import { clipKind, uploadImage } from "./upload";
 // The picked file drawn in the browser at once: an object URL and its size.
 // Null when the browser can't read it (a HEIC outside Safari, an odd codec);
 // the upload still runs and the server decides.
-async function previewOf(file: File): Promise<MediaPreview | null> {
-  const kind: MediaPreview["kind"] = clipKind(file) ? "clip" : "image";
+export async function previewOf(file: File): Promise<MediaPreview | null> {
+  // A GIF is drawn as a picture; only real video is a clip.
+  const kind: MediaPreview["kind"] = clipKind(file) && file.type !== "image/gif" ? "clip" : "image";
   const url = URL.createObjectURL(file);
   try {
     if (kind === "clip") {
@@ -54,6 +55,7 @@ export function UploadSlot({
   const [busy, setBusy] = useState<false | "uploading" | "processing">(false);
   const [over, setOver] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const call = useRef(0);
   const latest = useRef({ onUploaded, onPicked });
   useEffect(() => {
     latest.current = { onUploaded, onPicked };
@@ -61,24 +63,35 @@ export function UploadSlot({
   if (!mode) return <p className="type-meta text-fg-muted">Uploads are off: no media store is configured.</p>;
 
   async function handle(file: File | undefined) {
-    if (!file || !mode) return;
+    if (!file || !mode || busy) return;
+    const mine = ++call.current;
+    // A newer pick (or none) means this call's results are stale.
+    const current = () => call.current === mine;
     setBusy("uploading");
     setError(null);
-    const preview = latest.current.onPicked ? await previewOf(file) : null;
-    latest.current.onPicked?.(preview);
+    // The preview is read while the file goes up; the cards show it at once.
+    const previewing = latest.current.onPicked
+      ? previewOf(file).then((preview) => {
+          if (current()) latest.current.onPicked?.(preview);
+          else if (preview) URL.revokeObjectURL(preview.url);
+        })
+      : Promise.resolve();
+    const refuse = async (message: string) => {
+      await previewing;
+      if (!current()) return;
+      latest.current.onPicked?.(null);
+      setError(message);
+    };
     try {
       const result = await uploadImage(file, { slug, imageId }, mode, () => setBusy("processing"));
-      if (result.status === "ok") latest.current.onUploaded(result.key, result.entry);
-      else {
-        latest.current.onPicked?.(null);
-        if (result.status === "invalid") setError(result.issues.map((issue) => issue.message).join(" "));
-        else setError(result.status === "unauthorized" ? "Signed out — sign in again." : "The upload failed. Try again.");
-      }
+      if (result.status === "ok") {
+        if (current()) latest.current.onUploaded(result.key, result.entry);
+      } else if (result.status === "invalid") await refuse(result.issues.map((issue) => issue.message).join(" "));
+      else await refuse(result.status === "unauthorized" ? "Signed out — sign in again." : "The upload failed. Try again.");
     } catch {
-      latest.current.onPicked?.(null);
-      setError("The upload failed. Try again.");
+      await refuse("The upload failed. Try again.");
     } finally {
-      setBusy(false);
+      if (current()) setBusy(false);
     }
   }
 
@@ -93,7 +106,7 @@ export function UploadSlot({
         onDrop={(event) => {
           event.preventDefault();
           setOver(false);
-          void handle(event.dataTransfer.files[0]);
+          if (!busy) void handle(event.dataTransfer.files[0]);
         }}
         className={cx(
           "flex aspect-[16/10] cursor-pointer flex-col items-center justify-center gap-1 border border-dashed border-line p-3 text-center type-meta text-fg-muted",

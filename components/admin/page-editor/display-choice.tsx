@@ -1,8 +1,7 @@
 "use client";
 
 import { type CSSProperties, useId } from "react";
-import { CONTAINED_MEDIA_CLASS, frameStyle, naturalStyle } from "@/components/work/media-figure";
-import { PlaceholderWash } from "@/components/ui/dither";
+import { CONTAINED_MEDIA_CLASS, FrameStage, frameStyle, naturalStyle } from "@/components/work/media-figure";
 import { cx } from "@/lib/cx";
 import { isSixteenTen, ratioLabel, workSizeWarning } from "@/lib/media/rules";
 
@@ -42,12 +41,9 @@ export function DisplayChoice({ preview, value, onChange }: { preview: MediaPrev
       title: "Frame",
       hint: "In the 16:10 slot, on the wash",
       stage: (
-        <span className="relative block aspect-[16/10] w-full overflow-hidden border border-line">
-          <PlaceholderWash />
-          <span className="absolute inset-[7%] z-10 flex items-center justify-center [container-type:size]">
-            <PreviewMedia preview={preview} style={frameStyle(preview)} />
-          </span>
-        </span>
+        <FrameStage className="border-line">
+          <PreviewMedia preview={preview} style={frameStyle(preview)} />
+        </FrameStage>
       ),
     },
     {

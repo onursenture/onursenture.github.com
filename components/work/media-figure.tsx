@@ -73,6 +73,18 @@ export function naturalStyle({ width, height }: { width: number; height: number 
   };
 }
 
+// Frame's stage: a 16:10 slot on the wash whose inset box (a size container,
+// so cq units are the box's own size) holds the contained media. The page and
+// the admin's preview cards both draw it.
+export function FrameStage({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <span className={cx("relative block aspect-[16/10] w-full overflow-hidden border", className)}>
+      <PlaceholderWash />
+      <span className="pointer-events-none absolute inset-[7%] z-10 flex items-center justify-center [container-type:size]">{children}</span>
+    </span>
+  );
+}
+
 // True when the figure renders a playing clip rather than a picture.
 export function isMotion(media: ImageView, still = false): boolean {
   return Boolean(media.image?.video) && !still;
@@ -125,12 +137,7 @@ export function MediaFigure({ media, sizes, ratio, label, bare = false, fit = fa
     );
   }
   if (content && drawing === "frame") {
-    return (
-      <span className={cx("relative block aspect-[16/10] w-full overflow-hidden border", className)}>
-        <PlaceholderWash />
-        <span className="pointer-events-none absolute inset-[7%] z-10 flex items-center justify-center [container-type:size]">{content}</span>
-      </span>
-    );
+    return <FrameStage className={className}>{content}</FrameStage>;
   }
   if (content) return content;
   return (

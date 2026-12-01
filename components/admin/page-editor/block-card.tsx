@@ -52,6 +52,7 @@ export interface BlockCardProps {
   // Files picked this session, by image id, and the way to drop one.
   previews?: Record<string, MediaPreview>;
   onPreviewDiscard?: (imageId: string) => void;
+  onPreviewRename?: (from: string, to: string) => void;
   onToggle: () => void;
   onChange: (block: Block) => void;
   onRemove: () => void;
@@ -164,7 +165,11 @@ function ImagesField(props: BlockCardProps & { block: Extract<Block, { kind: "im
         {(index, controls) => {
           const image = block.images[index];
           const key = image.image ?? imageKey(slug, image.id);
-          const update = (next: WorkImage) => list.update(index, next);
+          const update = (next: WorkImage) => {
+            // The id follows the caption; the picked file's preview follows the id.
+            if (next.id !== image.id) props.onPreviewRename?.(image.id, next.id);
+            list.update(index, next);
+          };
           return (
             <ImageCard
               image={image}
@@ -181,7 +186,10 @@ function ImagesField(props: BlockCardProps & { block: Extract<Block, { kind: "im
               onChange={update}
               onRemove={async () => {
                 const question = image.pin ? `Remove ${image.caption || image.id}? It leaves Selected work.` : `Remove ${image.caption || image.id}?`;
-                if (await confirm({ question, confirmLabel: "Remove" })) list.remove(index);
+                if (await confirm({ question, confirmLabel: "Remove" })) {
+                  props.onPreviewDiscard?.(image.id);
+                  list.remove(index);
+                }
               }}
             />
           );

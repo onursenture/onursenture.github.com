@@ -17,9 +17,9 @@ import { useDocEditor } from "../use-doc-editor";
 import { useKeyedList } from "../use-keyed-list";
 import { AddBlock } from "./add-block";
 import { BlockCard, blockLabel } from "./block-card";
-import type { MediaPreview } from "./display-choice";
 import { HeaderFields } from "./header-fields";
 import { UploadSlot } from "./upload-slot";
+import { usePreviews } from "./use-previews";
 
 export interface PageEditorProps {
   init: DocEditorInit<ProductPage>;
@@ -111,26 +111,7 @@ export function PageEditor({ init, locked, entries: initialEntries, live, hasRep
   // of now (the slot reports through its latest props, so a rename during the
   // upload is followed), never by the list index from when the file was picked:
   // edits, reorders and a second upload made in the meantime all survive.
-  // The files picked this session, drawn in each image's Frame/Natural cards.
-  // This owns their object URLs: a replaced or dropped one is revoked here, the
-  // rest when the editor unmounts.
-  const [previews, setPreviews] = useState<Record<string, MediaPreview>>({});
-  const previewsRef = useRef(previews);
-  useEffect(
-    () => () => {
-      for (const preview of Object.values(previewsRef.current)) URL.revokeObjectURL(preview.url);
-    },
-    [],
-  );
-  function setPreview(imageId: string, preview: MediaPreview | null) {
-    const old = previewsRef.current[imageId];
-    if (old && old.url !== preview?.url) URL.revokeObjectURL(old.url);
-    const next = { ...previewsRef.current };
-    if (preview) next[imageId] = preview;
-    else delete next[imageId];
-    previewsRef.current = next;
-    setPreviews(next);
-  }
+  const { previews, set: setPreview, rename: renamePreview } = usePreviews();
 
   function pointImageAt(id: string, key: string) {
     editor.setValue((previous) => ({
@@ -226,6 +207,7 @@ export function PageEditor({ init, locked, entries: initialEntries, live, hasRep
                   revealed={revealed}
                   previews={previews}
                   onPreviewDiscard={(imageId) => setPreview(imageId, null)}
+                  onPreviewRename={renamePreview}
                   renderUpload={(image: WorkImage) => (
                     <>
                       <UploadSlot
