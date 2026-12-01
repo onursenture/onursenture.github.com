@@ -18,6 +18,10 @@ describe("OrgMark", () => {
     expect(markup).toContain('alt=""');
     expect(markup).toContain('aria-hidden="true"');
   });
+
+  it("loads lazily, so React emits no preload hint for it", () => {
+    expect(html(<OrgMark org="primetek" />)).toContain('loading="lazy"');
+  });
 });
 
 describe("Bio", () => {
