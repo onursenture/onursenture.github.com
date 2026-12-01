@@ -1,10 +1,13 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { processMotion } from "@/lib/media/process-motion";
 import type { MediaStorage } from "@/lib/media/storage";
 import { makeClip } from "../helpers/motion-fixtures";
+
+// Real ffmpeg runs: CI runners are several times slower than a dev Mac.
+vi.setConfig({ testTimeout: 60_000 });
 
 const now = new Date("2026-12-01T10:00:00.000Z");
 const target = { slug: "nebuu", imageId: "cards" };

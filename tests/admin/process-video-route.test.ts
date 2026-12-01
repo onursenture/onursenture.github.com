@@ -11,6 +11,9 @@ vi.mock("@/lib/auth/admin", () => ({ isAdmin: mocks.isAdmin }));
 vi.mock("@/lib/content/get-store", () => ({ getContentStore: mocks.getContentStore }));
 vi.mock("@/lib/media/storage", () => ({ getMediaStorage: mocks.getMediaStorage }));
 
+// Real ffmpeg runs: CI runners are several times slower than a dev Mac.
+vi.setConfig({ testTimeout: 60_000 });
+
 import { POST } from "@/app/api/admin/process-video/route";
 
 const dir = mkdtempSync(join(tmpdir(), "process-video-route-"));
