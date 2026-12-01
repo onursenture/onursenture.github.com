@@ -9,6 +9,7 @@ import { CreditLine } from "./credit-line";
 import { IconGrid } from "./icon-grid";
 import { LinkLine } from "./link-line";
 import { MediaButton } from "./media-button";
+import { figureDrawing } from "./media-figure";
 
 type Columns = 1 | 2 | 3;
 type TextBlockView = Extract<Block, { kind: "text" }>;
@@ -87,10 +88,12 @@ export function ThenBlock({ block }: { block: ThenBlockView }) {
 
 // A figure is never drawn wider than the image's own pixels (one CSS px per
 // image px), so an old 1280px image doesn't stretch across a 5K screen: it
-// stops at its width, left-aligned in its cell. Placeholders fill the cell.
+// stops at its width, left-aligned in its cell. Placeholders and Frame (a
+// 16:10 slot that caps its media itself) fill the cell.
 function Figure({ image, sizes }: { image: ImageView; sizes: string }) {
+  const capped = image.image && figureDrawing(image) !== "frame";
   return (
-    <figure style={image.image ? { maxWidth: image.image.video?.width ?? image.image.width } : undefined}>
+    <figure style={capped ? { maxWidth: image.image!.video?.width ?? image.image!.width } : undefined}>
       <MediaButton media={image} sizes={sizes} />
       {image.caption || image.credits.length > 0 ? (
         <figcaption className="mt-1.5 flex flex-wrap gap-x-3 type-meta">
@@ -110,7 +113,7 @@ export function ImagesBlock({ block }: { block: ImagesBlockView }) {
   const sizes = imageGridSizes(columns);
   return (
     <SectionRow id={block.id} label={block.heading ?? null} labelAs={block.heading ? "h2" : "div"} wide>
-      <ul data-columns={columns} className={cx("grid gap-4", COLUMNS[columns])}>
+      <ul data-columns={columns} className={cx("grid items-start gap-4", COLUMNS[columns])}>
         {block.images.map((image) => (
           <li key={image.id} className="min-w-0">
             <Figure image={image} sizes={sizes} />

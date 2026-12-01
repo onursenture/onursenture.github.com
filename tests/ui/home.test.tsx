@@ -127,6 +127,28 @@ describe("SelectedWork", () => {
     expect(markup).not.toContain("<video");
   });
 
+  it("draws an off-ratio pin framed on the wash, even a Natural one, never as a video", () => {
+    const framed: PinView = {
+      ...pin,
+      image: {
+        ...pin.image,
+        display: "natural",
+        image: {
+          key: "work/primeone/components",
+          width: 640,
+          height: 960,
+          widths: [640],
+          video: { url: "https://blob.example/c.mp4", width: 886, height: 1920, durationMs: 3000, bytes: 10 },
+        },
+      },
+    };
+    const markup = html(<SelectedWorkItem pin={framed} />);
+    expect(markup).toContain("inset-[7%]");
+    expect(markup).toContain("<picture");
+    expect(markup).not.toContain("<video");
+    expect(markup).not.toContain("max-h-[70dvh]");
+  });
+
   it("is a wide row in a three-column grid, and renders nothing without pins", () => {
     const markup = html(<SelectedWork pins={[pin, { ...pin, slug: "primeicons", pageTitle: "PrimeIcons" }]} />);
     expect(markup).toContain('id="selected-work"');

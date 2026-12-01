@@ -100,6 +100,11 @@ describe("MotionView", () => {
     expect(button(host).getAttribute("aria-label")).toBe("Play animation");
   });
 
+  it("puts wrapperClassName on the relative wrapper and style on the video", () => {
+    const markup = renderToStaticMarkup(<MotionView image={image} alt="Hero" wrapperClassName="w-fit" style={{ maxWidth: 886 }} />);
+    expect(markup).toMatch(/<span class="group relative block w-fit"><video[^>]*style="max-width:886px"/);
+  });
+
   it("goes back to Play animation when the browser refuses to play, and one tap retries", async () => {
     const host = motion();
     play.mockImplementationOnce(() => Promise.reject(new Error("NotAllowedError")));

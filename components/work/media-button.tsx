@@ -1,7 +1,8 @@
 "use client";
 
 import { createContext, useContext, useSyncExternalStore } from "react";
-import { MediaFigure, type MediaFigureProps, figureLabel, isMotion } from "./media-figure";
+import { cx } from "@/lib/cx";
+import { MediaFigure, type MediaFigureProps, figureDrawing, figureLabel, isMotion } from "./media-figure";
 
 // Opens the viewer at an image. ProductBrowser provides it; outside one (and
 // before hydration) the button is inert.
@@ -20,7 +21,7 @@ export function MediaButton(figure: MediaFigureProps) {
     // one: the opener is a sibling overlay instead (the pause button sits above it at z-10; the wrapper's `group` reveals it on hover). It appears after mount so
     // the native controls stay usable with no JS.
     return (
-      <div className="group relative">
+      <div className={cx("group relative", figureDrawing(media, figure.frame) === "natural" && "w-fit max-w-full")}>
         <MediaFigure {...figure} />
         {mounted ? (
           <button

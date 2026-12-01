@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 import { ImagesBlock, ProductBlocks, TextBlock, ThenBlock, imageGridSizes } from "@/components/work/blocks";
 import { LinkLine } from "@/components/work/link-line";
 import { CreditLine } from "@/components/work/credit-line";
-import { MediaFigure } from "@/components/work/media-figure";
+import { MediaFigure, figureDrawing } from "@/components/work/media-figure";
 import { ProductHeader } from "@/components/work/product-header";
 import type { ProductPage } from "@/content/work/types";
-import { type BlockView, buildProductPage } from "@/lib/work/derive";
+import { type BlockView, type ImageView, buildProductPage } from "@/lib/work/derive";
 import type { IconSet } from "@/lib/work/icons";
 
 const html = renderToStaticMarkup;
@@ -77,6 +77,84 @@ describe("MediaFigure", () => {
   });
 });
 
+describe("MediaFigure drawings", () => {
+  const still = (width: number, height: number, display?: "natural"): ImageView => ({
+    ...view.images[0],
+    display,
+    image: { key: "work/primeone/cover", width, height, widths: [640] },
+  });
+  const clip = (width: number, height: number, display?: "natural"): ImageView => {
+    const base = still(width, height, display);
+    return { ...base, image: { ...base.image!, video: { url: "https://blob.example/c.mp4", width, height, durationMs: 3000, bytes: 10 } } };
+  };
+
+  it("fills the slot for 16:10 media and placeholders, whatever display says", () => {
+    expect(figureDrawing(still(2560, 1600))).toBe("fill");
+    expect(figureDrawing(still(2560, 1600, "natural"))).toBe("fill");
+    expect(figureDrawing(view.images[1])).toBe("fill");
+    expect(figureDrawing(still(2560, 1600), true)).toBe("fill");
+    const markup = html(<MediaFigure media={still(2560, 1600)} sizes="100vw" />);
+    expect(markup).toContain("object-cover");
+    expect(markup).toContain("aspect-[16/10]");
+    expect(markup).not.toContain("cqw");
+  });
+
+  it("frames an off-ratio image by default: contained on the wash, inset 7%, capped at its own pixels", () => {
+    const media = still(640, 960);
+    expect(figureDrawing(media)).toBe("frame");
+    const markup = html(<MediaFigure media={media} sizes="100vw" />);
+    expect(markup).toContain("aspect-[16/10]");
+    expect(markup.indexOf('<span aria-hidden="true" class="absolute inset-0')).toBeGreaterThan(-1);
+    expect(markup).toContain("inset-[7%]");
+    expect(markup).toContain("max-width:640px");
+    expect(markup).toContain("max-height:960px");
+    expect(markup).not.toContain("object-cover");
+  });
+
+  it("draws Natural at its own ratio, with no wash and a height cap", () => {
+    const media = still(640, 960, "natural");
+    expect(figureDrawing(media)).toBe("natural");
+    const markup = html(<MediaFigure media={media} sizes="100vw" />);
+    expect(markup).toContain("max-h-[70dvh]");
+    expect(markup).not.toContain("aspect-[16/10]");
+    expect(markup).not.toContain("inset-0");
+  });
+
+  it("forces Frame with the frame prop, even on a Natural image", () => {
+    const media = still(640, 960, "natural");
+    expect(figureDrawing(media, true)).toBe("frame");
+    expect(html(<MediaFigure media={media} sizes="100vw" frame />)).toContain("inset-[7%]");
+  });
+
+  it("keeps the viewer's fit and thumbnail ratio drawings for off-ratio media", () => {
+    const media = still(640, 960);
+    expect(html(<MediaFigure media={media} sizes="100vw" fit />)).toContain("max-h-[62dvh]");
+    const thumb = html(<MediaFigure media={media} sizes="100vw" still ratio="aspect-[4/3]" />);
+    expect(thumb).toContain("aspect-[4/3]");
+    expect(thumb).not.toContain("inset-[7%]");
+  });
+
+  it("frames a portrait clip as a <video> on the wash, its wrapper hugging the clip", () => {
+    const media = clip(886, 1920);
+    expect(figureDrawing(media)).toBe("frame");
+    const markup = html(<MediaFigure media={media} sizes="100vw" />);
+    expect(markup).toContain("<video");
+    expect(markup).toContain("inset-[7%]");
+    expect(markup).toContain("max-width:886px");
+    expect(markup).toContain("max-height:1920px");
+    expect(markup).toMatch(/<span class="group relative block w-fit[^"]*"><video/);
+    // Its poster stays a picture on the wash.
+    expect(html(<MediaFigure media={media} sizes="100vw" still />)).toContain("<picture");
+  });
+
+  it("draws a Natural clip at its own ratio with a hugging wrapper", () => {
+    const markup = html(<MediaFigure media={clip(886, 1920, "natural")} sizes="100vw" />);
+    expect(markup).toContain("max-h-[70dvh]");
+    expect(markup).toMatch(/<span class="group relative block w-fit[^"]*"><video/);
+    expect(markup).not.toContain("inset-[7%]");
+  });
+});
+
 describe("CreditLine", () => {
   it("renders nothing without credits, and role-grouped names (never links) otherwise", () => {
     expect(html(<CreditLine credits={[]} />)).toBe("");
@@ -132,6 +210,19 @@ describe("ImagesBlock", () => {
     expect(markup).not.toContain("ada.example");
   });
 
+  it("caps a figure's width for 16:10 and Natural media, but lets Frame fill the cell", () => {
+    const block = (media: ImageView) => ({ ...images(2), images: [media] });
+    const base = view.images[0];
+    const mk = (width: number, height: number, display?: "natural"): ImageView => ({ ...base, display, image: { ...base.image!, width, height } });
+    expect(html(<ImagesBlock block={block(mk(2560, 1600))} />)).toContain("<figure style=\"max-width:2560px\"");
+    expect(html(<ImagesBlock block={block(mk(640, 960, "natural"))} />)).toContain("<figure style=\"max-width:640px\"");
+    expect(html(<ImagesBlock block={block(mk(640, 960))} />)).toContain("<figure>");
+  });
+
+  it("aligns grid cells to the top", () => {
+    expect(html(<ImagesBlock block={images(2)} />)).toContain("items-start");
+  });
+
   it.each([
     [1, "", imageGridSizes(1)],
     [2, "md:grid-cols-2", imageGridSizes(2)],
@@ -139,7 +230,7 @@ describe("ImagesBlock", () => {
   ] as const)("columns: %s", (columns, classes, sizes) => {
     const markup = html(<ImagesBlock block={images(columns)} />);
     expect(markup).toContain(`data-columns="${columns}"`);
-    expect(markup).toContain(`class="grid gap-4${classes ? ` ${classes}` : ""}"`);
+    expect(markup).toContain(`class="grid items-start gap-4${classes ? ` ${classes}` : ""}"`);
     expect(markup).toContain(`sizes="${sizes}"`);
   });
 
