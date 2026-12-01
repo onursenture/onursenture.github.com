@@ -17,10 +17,10 @@ export function MediaButton(figure: MediaFigureProps) {
   const label = `${figureLabel(media)}, open in viewer`;
   if (isMotion(media, figure.still)) {
     // A clip has its own pause/play button, and a button can't hold another
-    // one: the opener is a sibling overlay instead. It appears after mount so
+    // one: the opener is a sibling overlay instead (the pause button sits above it at z-10; the wrapper's `group` reveals it on hover). It appears after mount so
     // the native controls stay usable with no JS.
     return (
-      <div className="relative">
+      <div className="group relative">
         <MediaFigure {...figure} />
         {mounted ? (
           <button

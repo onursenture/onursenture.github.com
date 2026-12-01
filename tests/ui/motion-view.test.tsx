@@ -165,4 +165,20 @@ describe("MediaButton with a clip", () => {
     expect(buttons.map((b) => b.getAttribute("aria-label")).sort()).toEqual(["FIG. 01 · Hero, open in viewer", "Play animation"]);
     expect(buttons.some((b) => b.querySelector("button"))).toBe(false);
   });
+
+  it("keeps the pause button above the opener overlay and reveals it on hovering the wrapper", () => {
+    const host = mount(<MediaButton media={media} sizes="100vw" />);
+    const wrapper = host.firstElementChild as HTMLElement;
+    const opener = wrapper.querySelector("button[data-media]") as HTMLElement;
+    const pauser = Array.from(wrapper.querySelectorAll("button")).find((b) => b !== opener) as HTMLElement;
+    expect(opener.className).toContain("inset-0");
+    expect(opener.className).not.toContain("z-10");
+    expect(pauser.className).toContain("z-10");
+    expect(wrapper.className).toContain("group");
+    // The pause button is not a descendant of the opener, so a click on it cannot open the viewer.
+    const open = vi.fn();
+    opener.addEventListener("click", open);
+    act(() => pauser.click());
+    expect(open).not.toHaveBeenCalled();
+  });
 });
