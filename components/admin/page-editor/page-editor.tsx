@@ -111,7 +111,7 @@ export function PageEditor({ init, locked, entries: initialEntries, live, hasRep
   // of now (the slot reports through its latest props, so a rename during the
   // upload is followed), never by the list index from when the file was picked:
   // edits, reorders and a second upload made in the meantime all survive.
-  const { previews, set: setPreview, rename: renamePreview } = usePreviews();
+  const { previews, set: setPreview, rename: renamePreview } = usePreviews(pageImageIds);
 
   function pointImageAt(id: string, key: string) {
     editor.setValue((previous) => ({

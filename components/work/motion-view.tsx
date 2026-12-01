@@ -130,7 +130,7 @@ export function MotionView({
         loop
         playsInline
         preload="none"
-        className={className}
+        className={cx(!mounted && "pointer-events-auto", className)}
         style={style}
       />
       {mounted ? (

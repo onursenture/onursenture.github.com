@@ -67,8 +67,8 @@ describe("previewOf", () => {
   });
 });
 
-function Previews({ onApi }: { onApi: (api: ReturnType<typeof usePreviews>) => void }) {
-  const api = usePreviews();
+function Previews({ onApi, ids }: { onApi: (api: ReturnType<typeof usePreviews>) => void; ids?: string[] }) {
+  const api = usePreviews(ids);
   onApi(api);
   return null;
 }
@@ -97,6 +97,29 @@ describe("usePreviews", () => {
     unmount();
     api.set("c", preview("blob:late"));
     expect(revoked).toContain("blob:late");
+  });
+});
+
+describe("usePreviews with the draft's image ids", () => {
+  it("drops a preview when its image leaves the draft and revokes a late one for an id that is gone", () => {
+    let api!: ReturnType<typeof usePreviews>;
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    act(() => root.render(<Previews ids={["a", "b"]} onApi={(x) => (api = x)} />));
+    act(() => api.set("a", preview("blob:a")));
+    act(() => api.set("b", preview("blob:b")));
+    act(() => root.render(<Previews ids={["a"]} onApi={(x) => (api = x)} />));
+    expect(revoked).toEqual(["blob:b"]);
+    expect(Object.keys(api.previews)).toEqual(["a"]);
+    // The upload of the removed image finishes late.
+    act(() => api.set("b", preview("blob:late")));
+    expect(revoked).toEqual(["blob:b", "blob:late"]);
+    expect(Object.keys(api.previews)).toEqual(["a"]);
+    // A new draft image reusing the id starts clean.
+    act(() => root.render(<Previews ids={["a", "b"]} onApi={(x) => (api = x)} />));
+    expect(api.previews.b).toBeUndefined();
+    act(() => root.unmount());
   });
 });
 

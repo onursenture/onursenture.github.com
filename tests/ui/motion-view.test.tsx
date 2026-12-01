@@ -82,6 +82,8 @@ describe("MotionView", () => {
     const markup = renderToStaticMarkup(<MotionView image={image} alt="Hero" />);
     expect(markup).toContain("<video");
     expect(markup).toContain("controls");
+    // Frame's inset span is pointer-events-none and that is inherited, so the controls need it back.
+    expect(markup).toMatch(/<video[^>]*class="[^"]*pointer-events-auto/);
     expect(markup).toContain("preload=\"none\"");
     expect(markup).toContain('poster="https://blob.example/media/work/primeone/hero-abcd1234-1280.jpg"');
     expect(markup).not.toContain("<button");
@@ -90,6 +92,7 @@ describe("MotionView", () => {
   it("drops the native controls once mounted and plays at half visible, pauses when leaving", () => {
     const host = motion();
     expect(host.querySelector("video")?.hasAttribute("controls")).toBe(false);
+    expect(host.querySelector("video")?.className).not.toContain("pointer-events-auto");
     see(0.3);
     expect(play).not.toHaveBeenCalled();
     see(0.6);

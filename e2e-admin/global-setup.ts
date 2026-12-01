@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, rmSync } from "node:fs";
 import sharp from "sharp";
+import { ffmpegPath } from "../lib/media/ffmpeg";
 
 // A fresh store and the upload fixtures per run, starting with a 16:10 PNG, a 4:3 one and a portrait clip.
 export default async function globalSetup() {
@@ -10,7 +11,7 @@ export default async function globalSetup() {
   await solid(1280, 800).toFile(".e2e-admin/fixtures/wide.png");
   await solid(1600, 1200).toFile(".e2e-admin/fixtures/four-three.png");
   // A portrait clip (480x854, 1 s) for the Natural drawing.
-  execFileSync("node_modules/ffmpeg-static/ffmpeg", ["-y", "-f", "lavfi", "-i", "testsrc=size=480x854:rate=24:duration=1", "-pix_fmt", "yuv420p", ".e2e-admin/fixtures/portrait.mp4"], { stdio: "ignore" });
+  execFileSync(ffmpegPath(), ["-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=480x854:rate=24:duration=1", "-pix_fmt", "yuv420p", ".e2e-admin/fixtures/portrait.mp4"], { stdio: ["ignore", "ignore", "pipe"] });
   // Photos (Sprint 11): a JPEG with EXIF (camera, date and GPS) and one too small.
   copyFileSync("tests/fixtures/photos/exif-gps.jpg", ".e2e-admin/fixtures/exif-gps.jpg");
   await solid(800, 600).toFile(".e2e-admin/fixtures/small.png");
