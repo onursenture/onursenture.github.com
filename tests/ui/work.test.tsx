@@ -231,7 +231,7 @@ describe("ImagesBlock", () => {
   it.each([
     [1, "", imageGridSizes(1)],
     [2, "md:grid-cols-2", imageGridSizes(2)],
-    [3, "md:grid-cols-2 lg:grid-cols-3", imageGridSizes(3)],
+    [3, "md:grid-cols-3", imageGridSizes(3)],
   ] as const)("columns: %s", (columns, classes, sizes) => {
     const markup = html(<ImagesBlock block={images(columns)} />);
     expect(markup).toContain(`data-columns="${columns}"`);
@@ -252,7 +252,7 @@ describe("ImagesBlock", () => {
 
   it("sizes three columns for the wide row", () => {
     expect(imageGridSizes(3)).toBe(
-      "(min-width: 1024px) calc((100vw - 308px - 32px) / 3), (min-width: 768px) calc((100vw - 80px - 16px) / 2), calc(100vw - 32px)",
+      "(min-width: 1024px) calc((100vw - 308px - 32px) / 3), (min-width: 768px) calc((100vw - 80px - 32px) / 3), calc(100vw - 32px)",
     );
   });
 });

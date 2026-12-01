@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { SectionRow } from "@/components/ui/section-row";
 import { TextLink } from "@/components/ui/text-link";
-import { imageGridSizes } from "@/components/work/blocks";
 import { MediaFigure } from "@/components/work/media-figure";
 import { type PinView, pad2 } from "@/lib/work/derive";
 
-// The pins' frames sit in the wide row's three-column grid.
-export const SELECTED_WORK_SIZES = imageGridSizes(3);
+// The pins' frames sit in the wide row's grid: two columns from md, three from
+// lg (same widths as a product page's images grid; see imageGridSizes).
+export const SELECTED_WORK_SIZES =
+  "(min-width: 1024px) calc((100vw - 308px - 32px) / 3), (min-width: 768px) calc((100vw - 80px - 16px) / 2), calc(100vw - 32px)";
 
 export function pinHref(pin: PinView): string {
   return `/work/${pin.slug}/#${pin.blockId}`;
