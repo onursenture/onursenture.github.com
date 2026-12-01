@@ -90,7 +90,7 @@ export function ThenBlock({ block }: { block: ThenBlockView }) {
 // stops at its width, left-aligned in its cell. Placeholders fill the cell.
 function Figure({ image, sizes }: { image: ImageView; sizes: string }) {
   return (
-    <figure style={image.image ? { maxWidth: image.image.width } : undefined}>
+    <figure style={image.image ? { maxWidth: image.image.video?.width ?? image.image.width } : undefined}>
       <MediaButton media={image} sizes={sizes} />
       {image.caption || image.credits.length > 0 ? (
         <figcaption className="mt-1.5 flex flex-wrap gap-x-3 type-meta">

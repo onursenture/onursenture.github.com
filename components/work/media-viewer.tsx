@@ -134,7 +134,7 @@ export function MediaViewer({
                   onClick={() => onSelect(other.id)}
                   className={cx("block w-full border", other.id === item.id ? "border-accent" : "border-transparent")}
                 >
-                  <MediaFigure media={other} sizes="64px" ratio="aspect-[4/3]" bare className="border-0" />
+                  <MediaFigure media={other} sizes="64px" ratio="aspect-[4/3]" bare still className="border-0" />
                 </button>
               </li>
             ))}
@@ -182,7 +182,7 @@ function ViewerStage({
           ←
         </button>
         <div className="flex h-full min-h-0 items-center justify-center">
-          <MediaFigure media={item} sizes="100vw" fit />
+          <MediaFigure media={item} sizes="100vw" fit eager />
         </div>
         <button type="button" aria-label="Next figure" onClick={onNext} className="px-2 py-4 type-body text-fg-muted hover:text-fg">
           →

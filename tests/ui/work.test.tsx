@@ -51,6 +51,23 @@ describe("MediaFigure", () => {
     expect(markup).toContain("aspect-[16/10]");
   });
 
+  it("renders a clip as <video>, and its poster <picture> when still", () => {
+    const clip = {
+      ...view.images[0],
+      image: {
+        ...view.images[0].image!,
+        video: { url: "https://blob.example/cover.mp4", width: 2560, height: 1600, durationMs: 3000, bytes: 10 },
+      },
+    };
+    const playing = html(<MediaFigure media={clip} sizes="100vw" />);
+    expect(playing).toContain("<video");
+    expect(playing).toContain("aspect-[16/10]");
+    expect(playing).not.toContain("<picture");
+    const still = html(<MediaFigure media={clip} sizes="100vw" still />);
+    expect(still).toContain("<picture");
+    expect(still).not.toContain("<video");
+  });
+
   it("renders a labelled 16:10 placeholder otherwise, drops the label when bare, and takes a label override", () => {
     const tokens = view.images[1];
     expect(html(<MediaFigure media={tokens} sizes="100vw" />)).toContain("FIG. 02 · Tokens");

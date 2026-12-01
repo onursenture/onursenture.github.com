@@ -2,6 +2,7 @@ import { PictureView } from "@/components/picture-view";
 import { PlaceholderWash } from "@/components/ui/dither";
 import { cx } from "@/lib/cx";
 import type { ImageView } from "@/lib/work/derive";
+import { MotionView } from "./motion-view";
 
 export interface MediaFigureProps {
   media: ImageView;
@@ -15,7 +16,16 @@ export interface MediaFigureProps {
   // Fit inside the viewer stage instead of filling the width.
   fit?: boolean;
   priority?: boolean;
+  // Show a motion item's poster instead of playing it (thumbnails, the home grid).
+  still?: boolean;
+  // Play a motion item on mount instead of when scrolled into view (the viewer stage).
+  eager?: boolean;
   className?: string;
+}
+
+// True when the figure renders a playing clip rather than a picture.
+export function isMotion(media: ImageView, still = false): boolean {
+  return Boolean(media.image?.video) && !still;
 }
 
 export function figureLabel(media: ImageView): string {
@@ -26,7 +36,20 @@ export function figureLabel(media: ImageView): string {
 // Otherwise it is the labelled dither wash ("FIG. 01 · Tokens"): it stays live
 // until Onur's image lands in images-src/work/<slug>/, so it must look
 // intentional. Server- and client-safe: no manifest import.
-export function MediaFigure({ media, sizes, ratio, label, bare = false, fit = false, priority = false, className }: MediaFigureProps) {
+export function MediaFigure({ media, sizes, ratio, label, bare = false, fit = false, priority = false, still = false, eager = false, className }: MediaFigureProps) {
+  if (media.image?.video && !still) {
+    return (
+      <MotionView
+        image={{ ...media.image, video: media.image.video }}
+        alt={media.caption ?? ""}
+        eager={eager}
+        className={cx(
+          fit ? "mx-auto max-h-[62dvh] w-auto max-w-full border object-contain" : cx("w-full border object-cover object-top", ratio ?? "aspect-[16/10]"),
+          className,
+        )}
+      />
+    );
+  }
   if (media.image) {
     return (
       <PictureView

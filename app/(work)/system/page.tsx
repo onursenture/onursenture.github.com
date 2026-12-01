@@ -154,7 +154,7 @@ export default async function SystemPage() {
         <Specimen name="MediaFigure">
           {pin ? (
             <div className="w-full max-w-sm">
-              <MediaFigure media={pin.image} sizes="384px" />
+              <MediaFigure media={pin.image} sizes="384px" still />
             </div>
           ) : null}
         </Specimen>
