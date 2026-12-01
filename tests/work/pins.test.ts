@@ -35,6 +35,16 @@ describe("pageImages", () => {
 });
 
 describe("buildProductPage", () => {
+  it("keeps display on the image view", () => {
+    const page: ProductPage = {
+      ...one,
+      blocks: [{ kind: "images", id: "first", images: [{ id: "a", display: "natural" }, { id: "b" }] }],
+    };
+    const view = buildProductPage(page, lookup);
+    expect(view.images.map((image) => image.display)).toEqual(["natural", undefined]);
+    expect(view.blocks[0].kind === "images" && view.blocks[0].images[0].display).toBe("natural");
+  });
+
   it("numbers figures from 1 in block order and resolves each image", () => {
     const view = buildProductPage(one, lookup);
     expect(view.images.map((image) => [image.id, image.fig, image.label])).toEqual([

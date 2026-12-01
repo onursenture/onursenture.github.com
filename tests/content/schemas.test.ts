@@ -66,6 +66,18 @@ describe("schemas", () => {
     expect(productPageSchema.safeParse({ ...nebuu, title: "" }).success).toBe(false);
   });
 
+  it("accept display: natural on an image and reject any other display value", () => {
+    const nebuu = productPages.find((p) => p.slug === "nebuu")!;
+    const block = nebuu.blocks.find((b) => b.kind === "images")!;
+    if (block.kind !== "images") throw new Error("expected an images block");
+    const withDisplay = (display: unknown) => ({ ...nebuu, blocks: [{ ...block, images: [{ ...block.images[0], display }] }] });
+    for (const schema of [productPageSchema, looseProductPageSchema]) {
+      expect(schema.safeParse(withDisplay("natural")).success).toBe(true);
+      expect(schema.safeParse(withDisplay(undefined)).success).toBe(true);
+      expect(schema.safeParse(withDisplay("frame")).success).toBe(false);
+    }
+  });
+
   it("reject an empty body paragraph and a text block with no paragraphs", () => {
     const nebuu = productPages.find((p) => p.slug === "nebuu")!;
     const text = nebuu.blocks.find((b) => b.kind === "text")!;
