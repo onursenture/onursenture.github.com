@@ -27,7 +27,7 @@ Onur wants to put moving things — GIFs, screen recordings, short clips — int
 
 ## Decisions (Onur, 2026-12-01)
 
-- **Size rule:** 16:10 (same 1% tolerance as images), at least **960px** wide. Stills keep 1280px.
+- **Size rule:** 16:10 (same 1% tolerance as images), at least **960px** wide. Stills keep 1280px. (Superseded by `2026-11-18-image-ratio-design.md`: any ratio 1:3–3:1, at least 320px.)
 - **Selected work:** a motion item can be pinned; on the home it shows its **poster** (still), no playback.
 - **Playback on product pages:** autoplay when visible, muted, looping, inline.
 

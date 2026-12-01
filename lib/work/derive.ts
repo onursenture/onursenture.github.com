@@ -91,6 +91,7 @@ export function buildProductPage(page: ProductPage, lookup: ImageLookup): Produc
         id: image.id,
         caption: image.caption,
         pin: image.pin,
+        display: image.display,
         credits: image.credits ?? [],
         image: resolveImage(page.slug, image, lookup),
         fig: n,

@@ -16,7 +16,7 @@ import ffmpegStatic from "ffmpeg-static";
  * at the capped rate, not on 4K / 60 fps source frames.
  */
 const PRESET = "medium";
-const MAX_WIDTH = 1920;
+const MAX_SIDE = 1920;
 const MAX_FPS = 30;
 const MAX_BUFFER = 64 * 1024 * 1024;
 
@@ -111,7 +111,9 @@ export async function probeMotion(file: string, limit?: RunLimit): Promise<Motio
 const even = (n: number) => Math.max(2, Math.floor(n / 2) * 2);
 
 function outputSize(probe: MotionProbe): { width: number; height: number } {
-  const width = even(Math.min(MAX_WIDTH, probe.width));
+  // The longer side is capped, whatever the orientation; never upscaled.
+  const scale = Math.min(1, MAX_SIDE / Math.max(probe.width, probe.height));
+  const width = even(probe.width * scale);
   return { width, height: even(Math.round((width * probe.height) / probe.width)) };
 }
 

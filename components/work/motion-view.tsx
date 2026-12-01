@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type CSSProperties, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { cx } from "@/lib/cx";
 import type { MotionVideo } from "@/lib/content/store";
 import { renditionUrl } from "@/lib/images/plan";
 import type { ResolvedImage } from "@/lib/work/derive";
@@ -27,11 +28,19 @@ export function MotionView({
   image,
   alt,
   className,
+  style,
+  wrapperClassName,
   eager = false,
 }: {
   image: ResolvedImage & { video: MotionVideo };
   alt: string;
   className?: string;
+  // Sizes the <video> itself (Frame caps it at its own pixels).
+  style?: CSSProperties;
+  // Extra classes for the relative wrapper the pause button positions against.
+  // Pass `w-fit` when the clip is narrower than its slot, so the button sits on
+  // the clip's own corner.
+  wrapperClassName?: string;
   eager?: boolean;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -108,7 +117,7 @@ export function MotionView({
   }
 
   return (
-    <span className="group relative block">
+    <span className={cx("group relative block", wrapperClassName)}>
       <video
         ref={videoRef}
         src={image.video.url}
@@ -121,14 +130,15 @@ export function MotionView({
         loop
         playsInline
         preload="none"
-        className={className}
+        className={cx(!mounted && "pointer-events-auto", className)}
+        style={style}
       />
       {mounted ? (
         <button
           type="button"
           onClick={toggle}
           aria-label={playing ? "Pause animation" : "Play animation"}
-          className="absolute right-2 bottom-2 z-10 inline-flex min-h-6 min-w-6 items-center justify-center border bg-bg px-1.5 type-label text-fg opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+          className="pointer-events-auto absolute right-2 bottom-2 z-10 inline-flex min-h-6 min-w-6 items-center justify-center border bg-bg px-1.5 type-label text-fg opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
         >
           {playing ? "Pause" : "Play"}
         </button>

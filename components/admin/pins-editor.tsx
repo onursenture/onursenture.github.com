@@ -32,7 +32,7 @@ export function PinsEditor({ init, items }: { init: DocEditorInit<{ order: PinRe
               {controls}
               {item?.entry ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={renditionUrl(item.imageKey, item.entry.widths[0], "jpg", item.entry.baseUrl)} alt="" className="aspect-[16/10] w-16 border border-line object-cover" />
+                <img src={renditionUrl(item.imageKey, item.entry.widths[0], "jpg", item.entry.baseUrl)} alt="" className="aspect-[16/10] w-16 border border-line object-contain" />
               ) : (
                 <span aria-hidden="true" className="aspect-[16/10] w-16 border border-dashed border-line" />
               )}

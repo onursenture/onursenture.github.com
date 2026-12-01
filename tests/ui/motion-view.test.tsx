@@ -82,6 +82,8 @@ describe("MotionView", () => {
     const markup = renderToStaticMarkup(<MotionView image={image} alt="Hero" />);
     expect(markup).toContain("<video");
     expect(markup).toContain("controls");
+    // Frame's inset span is pointer-events-none and that is inherited, so the controls need it back.
+    expect(markup).toMatch(/<video[^>]*class="[^"]*pointer-events-auto/);
     expect(markup).toContain("preload=\"none\"");
     expect(markup).toContain('poster="https://blob.example/media/work/primeone/hero-abcd1234-1280.jpg"');
     expect(markup).not.toContain("<button");
@@ -90,6 +92,7 @@ describe("MotionView", () => {
   it("drops the native controls once mounted and plays at half visible, pauses when leaving", () => {
     const host = motion();
     expect(host.querySelector("video")?.hasAttribute("controls")).toBe(false);
+    expect(host.querySelector("video")?.className).not.toContain("pointer-events-auto");
     see(0.3);
     expect(play).not.toHaveBeenCalled();
     see(0.6);
@@ -98,6 +101,11 @@ describe("MotionView", () => {
     see(0.1);
     expect(pause).toHaveBeenCalled();
     expect(button(host).getAttribute("aria-label")).toBe("Play animation");
+  });
+
+  it("puts wrapperClassName on the relative wrapper and style on the video", () => {
+    const markup = renderToStaticMarkup(<MotionView image={image} alt="Hero" wrapperClassName="w-fit" style={{ maxWidth: 886 }} />);
+    expect(markup).toMatch(/<span class="group relative block w-fit"><video[^>]*style="max-width:886px"/);
   });
 
   it("goes back to Play animation when the browser refuses to play, and one tap retries", async () => {
@@ -165,6 +173,22 @@ describe("MotionView", () => {
     reduced = true;
     motion({ eager: true });
     expect(play).not.toHaveBeenCalled();
+  });
+});
+
+describe("MediaButton with a Frame clip", () => {
+  it("lifts the pass-through media layer above the opener while the pause button takes clicks", () => {
+    const media: ImageView = {
+      id: "hero", caption: "Hero", credits: [], fig: 1, label: "FIG. 01", context: "",
+      image: { ...image, width: 886, height: 1920, video: { ...image.video, width: 886, height: 1920 } },
+    };
+    const host = mount(<MediaButton media={media} sizes="100vw" />);
+    const opener = host.querySelector("button[data-media]") as HTMLElement;
+    const pauser = Array.from(host.querySelectorAll("button")).find((b) => b !== opener) as HTMLElement;
+    const layer = pauser.closest("span.z-10") as HTMLElement;
+    expect(layer.className).toContain("pointer-events-none");
+    expect(pauser.className).toContain("pointer-events-auto");
+    expect(host.querySelectorAll("button button")).toHaveLength(0);
   });
 });
 

@@ -34,6 +34,9 @@ export interface WorkImage {
   // Manifest key. Unset: lib/work finds work/<slug>/<id>, else a placeholder.
   image?: string;
   pin?: Pin;
+  // How media of any ratio other than 16:10 is drawn. Unset: Frame (contained
+  // and inset on the 16:10 slot). "natural": its own ratio. Ignored for 16:10.
+  display?: "natural";
 }
 
 export type Block =

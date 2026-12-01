@@ -3,7 +3,7 @@ import sharp from "sharp";
 import type { MediaRecord } from "@/lib/content/store";
 import { MAX_INPUT_PIXELS, decodeOnce, encodeRendition } from "@/lib/images/encode";
 import { IMAGE_SETTINGS, widthsFor } from "@/lib/images/plan";
-import { TYPE_HINT, checkDimensions } from "./rules";
+import { TYPE_HINT, checkWorkDimensions } from "./rules";
 import type { MediaStorage } from "./storage";
 
 export interface UploadTarget {
@@ -12,7 +12,7 @@ export interface UploadTarget {
 }
 
 // Where the renditions go and which sizes are accepted: product pages use
-// 16:10 under media/work/ (processImage), notes any ratio under media/notes/.
+// 1:3 to 3:1 under media/work/ (processImage), notes any ratio under media/notes/.
 export interface ProcessOptions {
   key: (sourceHash: string) => string;
   check: (width: number, height: number) => string | null;
@@ -69,5 +69,5 @@ export async function processImageWith(
 }
 
 export function processImage(input: Buffer, target: UploadTarget, storage: MediaStorage, now: Date) {
-  return processImageWith(input, { key: (hash) => `media/work/${target.slug}/${target.imageId}-${hash.slice(0, 8)}`, check: checkDimensions }, storage, now);
+  return processImageWith(input, { key: (hash) => `media/work/${target.slug}/${target.imageId}-${hash.slice(0, 8)}`, check: (w, h) => checkWorkDimensions(w, h, "image") }, storage, now);
 }

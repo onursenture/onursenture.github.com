@@ -19,6 +19,7 @@ import { AddBlock } from "./add-block";
 import { BlockCard, blockLabel } from "./block-card";
 import { HeaderFields } from "./header-fields";
 import { UploadSlot } from "./upload-slot";
+import { usePreviews } from "./use-previews";
 
 export interface PageEditorProps {
   init: DocEditorInit<ProductPage>;
@@ -110,6 +111,8 @@ export function PageEditor({ init, locked, entries: initialEntries, live, hasRep
   // of now (the slot reports through its latest props, so a rename during the
   // upload is followed), never by the list index from when the file was picked:
   // edits, reorders and a second upload made in the meantime all survive.
+  const { previews, set: setPreview, rename: renamePreview } = usePreviews(pageImageIds);
+
   function pointImageAt(id: string, key: string) {
     editor.setValue((previous) => ({
       ...previous,
@@ -202,6 +205,9 @@ export function PageEditor({ init, locked, entries: initialEntries, live, hasRep
                   entries={entries}
                   issues={shown}
                   revealed={revealed}
+                  previews={previews}
+                  onPreviewDiscard={(imageId) => setPreview(imageId, null)}
+                  onPreviewRename={renamePreview}
                   renderUpload={(image: WorkImage) => (
                     <>
                       <UploadSlot
@@ -209,6 +215,7 @@ export function PageEditor({ init, locked, entries: initialEntries, live, hasRep
                         imageId={image.id}
                         mode={uploadMode}
                         hasImage={Boolean(image.image)}
+                        onPicked={(preview) => setPreview(image.id, preview)}
                         onUploaded={(key, entry) => {
                           setEntries((current) => ({ ...current, [key]: entry }));
                           pointImageAt(image.id, key);

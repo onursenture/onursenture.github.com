@@ -9,6 +9,7 @@ import type { IssueTarget } from "@/lib/content/issue-labels";
 import type { Issue } from "@/lib/content/issues";
 import { type ImageEntry, renditionUrl } from "@/lib/images/plan";
 import { IssueText, PairsField, RemoveButton, TextField } from "../fields";
+import { DisplayChoice, type MediaPreview } from "./display-choice";
 
 function Thumb({ entry, imageKey }: { entry?: ImageEntry; imageKey: string }) {
   if (!entry) {
@@ -20,7 +21,15 @@ function Thumb({ entry, imageKey }: { entry?: ImageEntry; imageKey: string }) {
   }
   // A plain thumbnail of the smallest rendition; not a page image.
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={renditionUrl(imageKey, entry.widths[0], "jpg", entry.baseUrl)} alt="" className="aspect-[16/10] w-16 shrink-0 border border-line object-cover" />;
+  return <img src={renditionUrl(imageKey, entry.widths[0], "jpg", entry.baseUrl)} alt="" className="aspect-[16/10] w-16 shrink-0 border border-line object-contain" />;
+}
+
+// What the display cards draw when no file was picked this session (after a
+// reload): the uploaded entry's poster, at the clip's own size for a clip.
+function entryPreview(imageKey: string, entry: ImageEntry): MediaPreview {
+  const width = entry.widths.find((w) => w >= 1280) ?? entry.widths[entry.widths.length - 1] ?? entry.width;
+  const size = entry.video ?? entry;
+  return { url: renditionUrl(imageKey, width, "jpg", entry.baseUrl), width: size.width, height: size.height, kind: "image" };
 }
 
 // One image slot: thumbnail or placeholder, upload (Task 12's slot), caption,
@@ -35,6 +44,8 @@ export function ImageCard({
   takenIds,
   issues,
   uploadSlot,
+  preview,
+  onPreviewDiscard,
   onChange,
   onRemove,
 }: {
@@ -48,6 +59,10 @@ export function ImageCard({
   takenIds: string[];
   issues: Issue[];
   uploadSlot?: ReactNode;
+  // The file picked this session; drawn in the Frame/Natural cards at once.
+  preview?: MediaPreview;
+  // The image went back to the placeholder: the picked file no longer applies.
+  onPreviewDiscard?: () => void;
   onChange: (image: WorkImage) => void;
   onRemove: () => void;
 }) {
@@ -60,6 +75,7 @@ export function ImageCard({
     if (revealed?.image === image.id) setOpen(true);
   }
   const name = image.caption || image.id;
+  const shown = preview ?? (image.image && entry ? entryPreview(imageKey, entry) : undefined);
   return (
     <div data-image={image.id} className="border border-line">
       <div className="flex items-center gap-2 p-1.5">
@@ -75,6 +91,18 @@ export function ImageCard({
       {open ? (
         <div className="flex flex-col gap-3 border-t border-line p-2">
           {uploadSlot}
+          {shown ? (
+            <DisplayChoice
+              preview={shown}
+              value={image.display === "natural" ? "natural" : "frame"}
+              onChange={(choice) => {
+                const next = { ...image };
+                if (choice === "natural") next.display = "natural";
+                else delete next.display;
+                onChange(next);
+              }}
+            />
+          ) : null}
           {image.image ? (
             <Button
               variant="text"
@@ -83,6 +111,7 @@ export function ImageCard({
                 const next = { ...image };
                 delete next.image;
                 onChange(next);
+                onPreviewDiscard?.();
               }}
             >
               Use the placeholder

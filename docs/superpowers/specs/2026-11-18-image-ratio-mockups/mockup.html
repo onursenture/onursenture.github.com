@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Görsel oranı · mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #FAFAF8; --fg: #1F1F22; --muted: #6E6E73; --soft: #52525A;
+    --line: #E6E6E1; --accent: #2F55F5; --flat: #F0F0EC;
+    --inset: 7%;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+    font: 400 13px/1.6154 "IBM Plex Mono", ui-monospace, Menlo, monospace; }
+  .label { font-size: 11px; line-height: 1.4545; letter-spacing: .02em; }
+  .meta { font-size: 12px; line-height: 1.5; }
+  .muted { color: var(--muted); }
+  .lead { font: 600 20px/1.35 "IBM Plex Sans", system-ui, sans-serif; letter-spacing: -.01em; margin: 0; }
+  a { color: var(--accent); text-decoration: none; }
+
+  /* Mockup chrome (not part of the site) */
+  .bar { position: sticky; top: 0; z-index: 10; background: var(--fg); color: #EDEDED;
+    display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; padding: 10px 24px; }
+  .bar b { font-weight: 500; }
+  .seg { display: inline-flex; border: 1px solid #45454A; border-radius: 4px; overflow: hidden; }
+  .seg button { all: unset; cursor: pointer; padding: 3px 10px; font-size: 12px; color: #B4B4BA; }
+  .seg button[aria-pressed="true"] { background: #EDEDED; color: var(--fg); }
+  .chapter { max-width: 1200px; margin: 0 auto; padding: 48px 24px 8px; }
+  .chapter h2 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 400; margin: 0 0 4px; }
+  .note { color: var(--accent); font-size: 12px; margin: 6px 0 0; }
+  .note::before { content: "※ "; }
+
+  /* Site grid: label | content */
+  .page { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+  .row { display: grid; grid-template-columns: 200px 1fr; gap: 24px; padding: 20px 0; border-top: 1px solid var(--line); }
+  .row > .lbl { color: var(--muted); }
+  @media (max-width: 760px) { .row { grid-template-columns: 1fr; gap: 8px; } }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  @media (max-width: 760px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+  body[data-mode="natural"] .grid2.natural-able { align-items: start; }
+
+  /* The 16:10 slot */
+  .slot { position: relative; display: block; aspect-ratio: 16 / 10; border: 1px solid var(--line); overflow: hidden; background: var(--bg); }
+  .wash { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  body[data-mat="flat"] .slot.matted .wash { display: none; }
+  body[data-mat="flat"] .slot.matted { background: var(--flat); }
+  .figlabel { position: absolute; left: 8px; bottom: 8px; background: var(--bg); padding: 0 6px; font-size: 11px; letter-spacing: .02em; max-width: calc(100% - 16px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* Frame: the image contained inside the slot, with an inset so it never touches the edge */
+  .slot.matted img { position: absolute; inset: var(--inset); margin: auto; max-width: calc(100% - 2 * var(--inset)); max-height: calc(100% - 2 * var(--inset)); width: auto; height: auto; border: 1px solid var(--line); }
+  /* Natural: the image at its own shape, left-aligned, height capped */
+  .natural { display: block; max-width: 100%; max-height: 70vh; width: auto; height: auto; border: 1px solid var(--line); }
+  .cap { margin-top: 6px; display: flex; gap: 12px; }
+
+  /* Which variant the page shows */
+  body[data-mode="frame"] .only-natural { display: none; }
+  body[data-mode="natural"] .only-frame { display: none; }
+
+  /* Admin */
+  .admin { border: 1px solid var(--line); background: #fff; padding: 16px; display: grid; gap: 14px; }
+  .field { display: grid; gap: 4px; }
+  .input { border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; background: var(--bg); }
+  .file { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+  .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 560px) { .choices { grid-template-columns: 1fr; } }
+  .choice { all: unset; cursor: pointer; display: grid; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 4px; }
+  .choice:hover { border-color: #C9C9C3; }
+  .choice[aria-checked="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .choice .stage { aspect-ratio: 16 / 10; display: flex; align-items: flex-start; }
+  .choice .stage img.natural { max-height: 100%; }
+  .choice .head { display: flex; justify-content: space-between; gap: 8px; }
+  .radio { width: 12px; height: 12px; border-radius: 50%; border: 1px solid #A8A8A2; flex: none; margin-top: 3px; }
+  .choice[aria-checked="true"] .radio { border: 4px solid var(--accent); }
+  .warn { color: var(--soft); }
+  .warn::before { content: "▲ "; color: #B7791F; }
+  .chip { display: inline-block; border: 1px solid var(--line); padding: 0 6px; border-radius: 4px; }
+  .auto { border: 1px dashed var(--line); padding: 10px; display: grid; grid-template-columns: 96px 1fr; gap: 12px; align-items: center; }
+</style>
+</head>
+<body data-mode="frame" data-mat="dither">
+
+<div class="bar">
+  <b>Mockup · görsel oranı</b>
+  <span>Mod <span class="seg" data-key="mode"><button data-v="frame" aria-pressed="true">Frame</button><button data-v="natural" aria-pressed="false">Natural</button></span></span>
+  <span>Zemin <span class="seg" data-key="mat"><button data-v="dither" aria-pressed="true">Dither</button><button data-v="flat" aria-pressed="false">Düz</button></span></span>
+  <span class="muted label" style="color:#8A8A90">Bu iki anahtar aşağıdaki her şeyi aynı anda değiştirir.</span>
+</div>
+
+<!-- 1 · ADMIN -->
+<section class="chapter">
+  <h2>1 · Admin — dosya seçildi, yükleme öncesi</h2>
+  <p class="note">Önizleme, dosya seçilir seçilmez tarayıcıda çiziliyor; seçim yüklemeden önce de sonra da değiştirilebilir. Kartlara tıklayın.</p>
+</section>
+<div class="page">
+  <div class="row">
+    <div class="lbl label">IMAGE 02</div>
+    <div class="admin" style="max-width:720px">
+      <div class="file">
+        <span>countdo-appstore.png</span>
+        <span class="chip label">640×960</span>
+        <span class="chip label">2:3</span>
+        <span class="muted label">151 KB</span>
+        <a class="label" href="#" onclick="return false">Replace</a>
+      </div>
+
+      <div class="field">
+        <span class="label muted">Show it</span>
+        <div class="choices" role="radiogroup" aria-label="Show it">
+          <button class="choice" role="radio" data-set="frame" aria-checked="true">
+            <span class="head"><span><span>Frame</span><br><span class="label muted">In the 16:10 slot, on the wash</span></span><span class="radio"></span></span>
+            <span class="slot matted"><canvas class="wash"></canvas><img src="countdo-appstore.jpg" alt=""></span>
+          </button>
+          <button class="choice" role="radio" data-set="natural" aria-checked="false">
+            <span class="head"><span><span>Natural</span><br><span class="label muted">Its own shape, height capped</span></span><span class="radio"></span></span>
+            <span class="stage"><img class="natural" src="countdo-appstore.jpg" alt=""></span>
+          </button>
+        </div>
+      </div>
+
+      <p class="label warn" style="margin:0">640px wide: it is never enlarged past its own size, so it stays sharp and sits smaller in the slot. Fine for a 2013 screenshot.</p>
+
+      <div class="field">
+        <span class="label muted">Caption</span>
+        <span class="input">count.do in the App Store's Productivity · New, 2013</span>
+      </div>
+    </div>
+  </div>
+  <div class="row">
+    <div class="lbl label">IMAGE 03</div>
+    <div style="max-width:720px">
+      <div class="auto">
+        <span class="slot matted" style="border-style:solid"><canvas class="wash"></canvas><span class="figlabel" style="font-size:9px">2560×1600</span></span>
+        <span class="meta">A 16:10 file (within ±1%) fills the slot. <span class="muted">No choice is shown — today's behaviour, unchanged.</span></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 2 · PRODUCT PAGE, ONE COLUMN -->
+<section class="chapter">
+  <h2>2 · Ürün sayfası — tek sütunlu images bloğu</h2>
+  <p class="note only-frame">Frame: blok ritmi korunuyor; dikey ekran görüntüsü 16:10 yüzeyin ortasında, kenarlardan %7 içeride.</p>
+  <p class="note only-natural">Natural: görsel sola dayalı, kendi oranında; yüksekliği 70vh ile sınırlı, sağı boş kalıyor.</p>
+</section>
+<div class="page">
+  <div class="row">
+    <div class="lbl label"><h3 class="label" style="margin:0;font-weight:400">Launch</h3></div>
+    <div>
+      <figure style="margin:0">
+        <span class="slot matted only-frame"><canvas class="wash"></canvas><img src="countdo-appstore.jpg" alt="count.do in the App Store"></span>
+        <img class="natural only-natural" src="countdo-appstore.jpg" alt="count.do in the App Store">
+        <figcaption class="cap meta"><span>count.do in the App Store's Productivity · New, 2013</span></figcaption>
+      </figure>
+    </div>
+  </div>
+</div>
+
+<!-- 3 · PRODUCT PAGE, TWO COLUMNS -->
+<section class="chapter">
+  <h2>3 · Ürün sayfası — iki sütun, yanında henüz boş bir slot</h2>
+  <p class="note only-frame">Frame: iki hücre aynı yükseklikte. Dither zeminde, dolu çerçeve ile boş placeholder birbirine yakın duruyor — “Düz” zeminle karşılaştırın.</p>
+  <p class="note only-natural">Natural: hücreler üstten hizalı; dikey görsel satırı uzatıyor, yanındaki 16:10 slotun altı boş kalıyor.</p>
+</section>
+<div class="page">
+  <div class="row">
+    <div class="lbl label">Screens</div>
+    <div class="grid2 natural-able">
+      <figure style="margin:0">
+        <span class="slot matted only-frame"><canvas class="wash"></canvas><img src="countdo-appstore.jpg" alt=""></span>
+        <img class="natural only-natural" src="countdo-appstore.jpg" alt="">
+        <figcaption class="cap meta"><span>Featured on day one</span></figcaption>
+      </figure>
+      <figure style="margin:0">
+        <span class="slot"><canvas class="wash"></canvas><span class="figlabel">FIG. 04 · Timer</span></span>
+      </figure>
+    </div>
+  </div>
+</div>
+
+<!-- 4 · HOME, SELECTED WORK -->
+<section class="chapter">
+  <h2>4 · Ana sayfa — Selected work</h2>
+  <p class="note">Pin'ler moddan bağımsız, her zaman Frame: üçlü ızgara hep 16:10 kalır. (Üstteki Mod anahtarı burayı değiştirmez.)</p>
+</section>
+<div class="page" style="padding-bottom:64px">
+  <div class="row">
+    <div class="lbl label">Selected work</div>
+    <div class="grid3">
+      <div>
+        <span class="slot"><canvas class="wash"></canvas><span class="figlabel">FIG. 01 · Components</span></span>
+        <div style="margin-top:10px">Components</div>
+        <div class="muted">The Figma kit behind the Prime libraries</div>
+        <a href="#" onclick="return false">PrimeOne →</a>
+      </div>
+      <div>
+        <span class="slot"><canvas class="wash"></canvas><span class="figlabel">FIG. 02 · Application blocks</span></span>
+        <div style="margin-top:10px">Application blocks</div>
+        <div class="muted">Relaunched in 2024 on Tailwind CSS</div>
+        <a href="#" onclick="return false">PrimeBlocks →</a>
+      </div>
+      <div>
+        <span class="slot matted"><canvas class="wash"></canvas><img src="countdo-appstore.jpg" alt=""></span>
+        <div style="margin-top:10px">Day one</div>
+        <div class="muted">New in Productivity, 2013</div>
+        <a href="#" onclick="return false">count.do →</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Ordered (Bayer 4×4) dither of a vertical ramp: sparse at the top, dense at
+  // the bottom, 3px cells, ink at 14% — close to the site's PlaceholderWash.
+  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  function drawWash(canvas) {
+    const box = canvas.getBoundingClientRect();
+    if (!box.width) return;
+    const dpr = window.devicePixelRatio || 1, cell = 3;
+    canvas.width = Math.round(box.width * dpr);
+    canvas.height = Math.round(box.height * dpr);
+    const ctx = canvas.getContext("2d");
+    ctx.scale(dpr, dpr);
+    ctx.fillStyle = "rgba(31,31,34,0.14)";
+    const cols = Math.ceil(box.width / cell), rows = Math.ceil(box.height / cell);
+    for (let y = 0; y < rows; y++) {
+      const t = 0.08 + 0.8 * (y / rows);
+      for (let x = 0; x < cols; x++) {
+        if (t > (BAYER[(x % 4) + (y % 4) * 4] + 0.5) / 16) ctx.fillRect(x * cell, y * cell, cell - 1, cell - 1);
+      }
+    }
+  }
+  const drawAll = () => document.querySelectorAll("canvas.wash").forEach(drawWash);
+
+  function set(key, value) {
+    document.body.dataset[key] = value;
+    document.querySelectorAll(`.seg[data-key="${key}"] button`).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === value)));
+    if (key === "mode") document.querySelectorAll(".choice").forEach((c) => c.setAttribute("aria-checked", String(c.dataset.set === value)));
+    requestAnimationFrame(drawAll);
+  }
+  document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => set(b.parentElement.dataset.key, b.dataset.v)));
+  document.querySelectorAll(".choice").forEach((c) => c.addEventListener("click", () => set("mode", c.dataset.set)));
+  new ResizeObserver(drawAll).observe(document.body);
+  window.addEventListener("load", drawAll);
+</script>
+</body>
+</html>

@@ -1,5 +1,4 @@
 // Upload rules (spec §3.1), shared by the browser pre-check and the server.
-export const MIN_WIDTH = 1280;
 export const MAX_BYTES = 25 * 1024 * 1024;
 export const UPLOAD_TYPES = ["image/png", "image/jpeg"] as const;
 // What the admin's pickers take. HEIC never reaches the server: sharp's libvips
@@ -20,14 +19,42 @@ export function isHeic(file: { name: string; type: string }): boolean {
   return HEIC_TYPES.includes(file.type.toLowerCase()) || /\.hei[cf]$/i.test(file.name);
 }
 
-export function checkDimensions(width: number, height: number): string | null {
-  if (Math.abs(width / height - RATIO) / RATIO > TOLERANCE) return `The image is ${width}×${height}; it must be 16:10, for example 2560×1600.`;
-  if (width < MIN_WIDTH) return `The image is ${width}px wide; it needs at least ${MIN_WIDTH}px.`;
+// Product pages (spec 2026-11-18): stills and clips take any ratio from 1:3 to
+// 3:1, at least 320px wide. Under 1280px wide only warns; 16:10 media fill the
+// slot, anything else gets a Frame or Natural choice in the admin.
+export const WORK_MIN_WIDTH = 320;
+export const WORK_SHARP_WIDTH = 1280;
+const WORK_MAX_RATIO = 3;
+
+export function checkWorkDimensions(width: number, height: number, kind: "image" | "clip"): string | null {
+  const ratio = width / height;
+  if (ratio > WORK_MAX_RATIO || ratio < 1 / WORK_MAX_RATIO) return `The ${kind} is ${width}×${height}; product-page ${kind}s take ratios from 1:3 to 3:1.`;
+  if (width < WORK_MIN_WIDTH) return `The ${kind} is ${width}px wide; it needs at least ${WORK_MIN_WIDTH}px.`;
   return null;
 }
 
+export function workSizeWarning(width: number): string | null {
+  return width < WORK_SHARP_WIDTH ? `Under ${WORK_SHARP_WIDTH}px wide: it shows at its own size, never enlarged.` : null;
+}
+
+export function isSixteenTen(width: number, height: number): boolean {
+  return Math.abs(width / height - RATIO) / RATIO <= TOLERANCE;
+}
+
+const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+
+// "16:10", "2:3"; ratios that do not reduce to small terms read "0.46:1".
+export function ratioLabel(width: number, height: number): string {
+  if (isSixteenTen(width, height)) return "16:10";
+  const d = gcd(width, height);
+  const w = width / d;
+  const h = height / d;
+  if (w <= 32 && h <= 32) return `${w}:${h}`;
+  return `${(width / height).toFixed(2)}:1`;
+}
+
 // Notes (Sprint 9 spec §4.3): any ratio from 1:3 to 3:1 (screenshots, phone
-// photos), at least 320px wide. The 16:10 rule above stays for product pages.
+// photos), at least 320px wide.
 export const NOTE_MIN_WIDTH = 320;
 const NOTE_MAX_RATIO = 3;
 
@@ -47,21 +74,14 @@ export function checkPhotoDimensions(width: number, height: number): string | nu
 }
 
 // Motion (spec 2026-12-01): short looping clips in product-page image slots.
-// Same 16:10 frame as stills, at least 960px wide.
+// Same shape rule as stills (checkWorkDimensions).
 export const MOTION_TYPES = ["image/gif", "video/mp4", "video/quicktime", "video/webm"] as const;
 export const MOTION_MAX_BYTES = 100 * 1024 * 1024;
-export const MOTION_MIN_WIDTH = 960;
 export const MOTION_MAX_MS = 60_000;
 export const MOTION_HINT = "Use a GIF, MP4, MOV or WebM.";
 
 export function isMotionType(type: string): boolean {
   return (MOTION_TYPES as readonly string[]).includes(type);
-}
-
-export function checkMotionDimensions(width: number, height: number): string | null {
-  if (Math.abs(width / height - RATIO) / RATIO > TOLERANCE) return `The clip is ${width}×${height}; it must be 16:10, for example 1920×1200.`;
-  if (width < MOTION_MIN_WIDTH) return `The clip is ${width}px wide; it needs at least ${MOTION_MIN_WIDTH}px.`;
-  return null;
 }
 
 export function checkMotionDuration(ms: number): string | null {
