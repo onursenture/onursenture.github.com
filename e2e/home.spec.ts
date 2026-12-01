@@ -82,8 +82,8 @@ test("Experience shows every product as a linked row with its year", async ({ pa
   await expect(primetek.getByRole("listitem")).toHaveCount(6);
   await expect(primetek.getByRole("link")).toHaveCount(6);
   const orkestra = tree.getByRole("list", { name: "Orkestra Studios work" });
-  await expect(orkestra.getByRole("listitem")).toHaveCount(9);
-  await expect(orkestra.getByRole("link")).toHaveCount(9);
+  await expect(orkestra.getByRole("listitem")).toHaveCount(11);
+  await expect(orkestra.getByRole("link")).toHaveCount(11);
   await expect(orkestra.getByRole("listitem").first()).toContainText("2013–now");
   await expect(orkestra.getByRole("listitem").last()).toContainText("2012–2014");
   await expect(tree.getByRole("link", { name: "PrimeIcons" })).toHaveAttribute("href", "/work/primeicons/");

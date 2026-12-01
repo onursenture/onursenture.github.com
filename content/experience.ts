@@ -33,6 +33,8 @@ export const experience: ExperienceEntry[] = [
       { title: "Harf Marf", note: "word puzzle", href: "/work/harf-marf/" },
       { title: "Beatografi", note: "beat marketplace", href: "/work/beatografi/" },
       { title: "count.do", note: "countdown app", href: "/work/countdo/" },
+      { title: "PLY", note: "music player", href: "/work/ply/" },
+      { title: "Akorlar", note: "chords and lyrics", href: "/work/akorlar/" },
       { title: "Maç Kaçta", note: "football fixtures", href: "/work/mac-kacta/" },
       { title: "Gonna", note: "social agenda", href: "/work/gonna/" },
     ],

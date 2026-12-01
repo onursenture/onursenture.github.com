@@ -1,3 +1,4 @@
+import { akorlar } from "./akorlar";
 import { beatografi } from "./beatografi";
 import { countdo } from "./countdo";
 import { gonna } from "./gonna";
@@ -6,6 +7,7 @@ import { hiJump } from "./hi-jump";
 import { imparator } from "./imparator";
 import { macKacta } from "./mac-kacta";
 import { nebuu } from "./nebuu";
+import { ply } from "./ply";
 import { primeblocks } from "./primeblocks";
 import { primeicons } from "./primeicons";
 import { primeone } from "./primeone";
@@ -32,6 +34,8 @@ export const productPages: ProductPage[] = [
   harfMarf,
   beatografi,
   countdo,
+  ply,
+  akorlar,
   macKacta,
   gonna,
 ];

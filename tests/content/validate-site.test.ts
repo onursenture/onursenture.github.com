@@ -37,7 +37,7 @@ describe("validateSite", () => {
     const site = { ...repo, pages: repo.pages.filter((page) => page.slug !== "gonna") };
     expect(validateSite(site, hasImage)).toContainEqual({
       doc: "experience",
-      at: "0/children/8",
+      at: "0/children/10",
       message: "Gonna links /work/gonna/, which is not a product page",
     });
   });
