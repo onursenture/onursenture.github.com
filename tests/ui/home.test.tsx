@@ -108,6 +108,25 @@ describe("SelectedWork", () => {
     expect(markup).toMatch(/<a [^>]*aria-hidden="true"[^>]*tabindex="-1"|<a [^>]*tabindex="-1"[^>]*aria-hidden="true"/i);
   });
 
+  it("shows a motion pin as its still poster, never a video", () => {
+    const motionPin: PinView = {
+      ...pin,
+      image: {
+        ...pin.image,
+        image: {
+          key: "work/primeone/components",
+          width: 1920,
+          height: 1200,
+          widths: [640, 1280, 1920],
+          video: { url: "https://blob.example/c.mp4", width: 1920, height: 1200, durationMs: 3000, bytes: 10 },
+        },
+      },
+    };
+    const markup = html(<SelectedWorkItem pin={motionPin} />);
+    expect(markup).toContain("<picture");
+    expect(markup).not.toContain("<video");
+  });
+
   it("is a wide row in a three-column grid, and renders nothing without pins", () => {
     const markup = html(<SelectedWork pins={[pin, { ...pin, slug: "primeicons", pageTitle: "PrimeIcons" }]} />);
     expect(markup).toContain('id="selected-work"');

@@ -3,8 +3,8 @@
 import { updateTag } from "next/cache";
 import { type NewPageInput, createPage, deletePage, discardDraft, publishDoc, resetDoc, saveDraft } from "@/lib/admin/operations";
 import type { ActionResult } from "@/lib/admin/results";
+import { run } from "@/lib/admin/run";
 import { isAdmin } from "@/lib/auth/admin";
-import { getContentStore } from "@/lib/content/get-store";
 import { type DocKey, KEBAB, isDocKey, workKey } from "@/lib/content/keys";
 import { CONTENT_TAG } from "@/lib/content/read";
 import type { ContentStore } from "@/lib/content/store";
@@ -21,31 +21,8 @@ import { SYNC_BUDGET_MS, type SyncResult, syncAll } from "@/lib/sync/run";
 // Server actions for the admin UI. Each checks the session first, then the
 // store; a store error reads as "unavailable" so the editor can say so.
 
-type Context = { store: ContentStore } | { error: ActionResult<never> };
-
-async function context(): Promise<Context> {
-  if (!(await isAdmin())) return { error: { status: "unauthorized" } };
-  try {
-    const store = getContentStore();
-    return store ? { store } : { error: { status: "unavailable" } };
-  } catch {
-    return { error: { status: "unavailable" } };
-  }
-}
-
 function badKey(key: string): ActionResult<never> {
   return { status: "invalid", issues: [{ doc: "work-index", at: "", message: `unknown document "${key}"` }] };
-}
-
-async function run<T extends object>(work: (store: ContentStore) => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
-  const ctx = await context();
-  if ("error" in ctx) return ctx.error;
-  try {
-    return await work(ctx.store);
-  } catch (e) {
-    console.warn("[admin]", e instanceof Error ? e.message : e);
-    return { status: "unavailable" };
-  }
 }
 
 async function hasImageIn(store: ContentStore) {

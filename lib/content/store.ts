@@ -12,6 +12,16 @@ export interface ContentDoc extends DocSnapshot {
   publishedAt: Date | null;
 }
 
+// A looping clip that stands in for a still in a product-page image slot. The
+// still renditions stay as the poster and the reduced-motion fallback.
+export interface MotionVideo {
+  url: string;
+  width: number;
+  height: number;
+  durationMs: number;
+  bytes: number;
+}
+
 export interface MediaRecord {
   key: string;
   baseUrl: string;
@@ -20,6 +30,7 @@ export interface MediaRecord {
   widths: number[];
   sourceHash: string;
   settings: string;
+  video?: MotionVideo | null;
   createdAt: Date;
 }
 

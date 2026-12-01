@@ -1,8 +1,16 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, resolve, sep } from "node:path";
 import { del, put } from "@vercel/blob";
 import { MAX_BYTES } from "./rules";
+
+const SOURCE_EXTENSIONS: Record<string, string> = {
+  "image/png": "png",
+  "image/gif": "gif",
+  "video/mp4": "mp4",
+  "video/quicktime": "mov",
+  "video/webm": "webm",
+};
 
 export function renditionNames(key: string, widths: number[]): string[] {
   return widths.flatMap((width) => [`${key}-${width}.avif`, `${key}-${width}.jpg`]);
@@ -14,7 +22,8 @@ export interface MediaStorage {
   mode: "blob" | "local";
   // Local only: keep an uploaded original and return its source reference.
   saveSource(bytes: Buffer, type: string): Promise<string>;
-  readSource(source: string): Promise<Buffer>;
+  // maxBytes defaults to the still-image cap; motion reads pass MOTION_MAX_BYTES.
+  readSource(source: string, maxBytes?: number): Promise<Buffer>;
   deleteSource(source: string): Promise<void>;
   // Stores a rendition and returns its public URL.
   putFile(pathname: string, body: Buffer, contentType: string): Promise<string>;
@@ -36,7 +45,7 @@ export class LocalMediaStorage implements MediaStorage {
   }
 
   async saveSource(bytes: Buffer, type: string): Promise<string> {
-    const name = `uploads/${randomUUID()}.${type === "image/png" ? "png" : "jpg"}`;
+    const name = `uploads/${randomUUID()}.${SOURCE_EXTENSIONS[type] ?? "jpg"}`;
     const file = this.resolveLocal(name)!;
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, bytes);
@@ -50,8 +59,10 @@ export class LocalMediaStorage implements MediaStorage {
     return file;
   }
 
-  async readSource(source: string): Promise<Buffer> {
-    return readFileSync(this.sourceFile(source));
+  async readSource(source: string, maxBytes = MAX_BYTES): Promise<Buffer> {
+    const file = this.sourceFile(source);
+    if (statSync(file).size > maxBytes) throw new Error("the upload is too large");
+    return readFileSync(file);
   }
 
   async deleteSource(source: string): Promise<void> {
@@ -92,12 +103,12 @@ export class BlobMediaStorage implements MediaStorage {
     return url;
   }
 
-  async readSource(source: string): Promise<Buffer> {
+  async readSource(source: string, maxBytes = MAX_BYTES): Promise<Buffer> {
     // No redirects: the URL was checked to be a Blob upload, and a redirect
     // could lead the server somewhere else.
     const response = await fetch(this.url(source), { redirect: "error" });
     if (!response.ok) throw new Error(`reading the upload failed: ${response.status}`);
-    if (Number(response.headers.get("content-length") ?? 0) > MAX_BYTES) throw new Error("the upload is too large");
+    if (Number(response.headers.get("content-length") ?? 0) > maxBytes) throw new Error("the upload is too large");
     // Read in chunks so a missing or wrong content-length can't bypass the cap.
     const chunks: Uint8Array[] = [];
     let size = 0;
@@ -106,7 +117,7 @@ export class BlobMediaStorage implements MediaStorage {
       const { done, value } = await reader.read();
       if (done) break;
       size += value.length;
-      if (size > MAX_BYTES) {
+      if (size > maxBytes) {
         await reader.cancel();
         throw new Error("the upload is too large");
       }

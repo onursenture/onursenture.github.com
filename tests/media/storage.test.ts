@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MAX_BYTES } from "@/lib/media/rules";
+import { MAX_BYTES, MOTION_MAX_BYTES } from "@/lib/media/rules";
 import { BlobMediaStorage, LocalMediaStorage } from "@/lib/media/storage";
 
 describe("LocalMediaStorage", () => {
@@ -17,6 +17,19 @@ describe("LocalMediaStorage", () => {
     expect(readFileSync(join(dir, "media/work/nebuu/a-1-640.jpg"), "utf8")).toBe("jpg");
     await storage.deleteSource(source);
     await expect(storage.readSource(source)).rejects.toThrow();
+  });
+
+  it("caps a read at the given size, 25 MB by default", async () => {
+    const source = await storage.saveSource(Buffer.alloc(30 * 1024 * 1024), "video/mp4");
+    expect(source).toMatch(/\.mp4$/);
+    expect((await storage.readSource(source, MOTION_MAX_BYTES)).length).toBe(30 * 1024 * 1024);
+    await expect(storage.readSource(source)).rejects.toThrow("too large");
+  });
+
+  it("keeps a clip's extension", async () => {
+    expect(await storage.saveSource(Buffer.from("gif"), "image/gif")).toMatch(/\.gif$/);
+    expect(await storage.saveSource(Buffer.from("mov"), "video/quicktime")).toMatch(/\.mov$/);
+    expect(await storage.saveSource(Buffer.from("webm"), "video/webm")).toMatch(/\.webm$/);
   });
 
   it("refuses paths that leave its folder", async () => {
@@ -67,6 +80,11 @@ describe("BlobMediaStorage", () => {
         ),
     );
     await expect(new BlobMediaStorage().readSource(url)).rejects.toThrow("too large");
+  });
+
+  it("honours a larger cap for clips", async () => {
+    vi.stubGlobal("fetch", async () => new Response("x", { headers: { "content-length": String(MAX_BYTES + 1) } }));
+    expect((await new BlobMediaStorage().readSource(url, MOTION_MAX_BYTES)).toString()).toBe("x");
   });
 
   it("reads an upload within the cap", async () => {

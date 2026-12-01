@@ -45,3 +45,26 @@ export function checkPhotoDimensions(width: number, height: number): string | nu
   if (Math.max(width, height) >= PHOTO_MIN_LONG_SIDE) return null;
   return `The image is ${width}×${height}; photos need at least ${PHOTO_MIN_LONG_SIDE}px on the long side.`;
 }
+
+// Motion (spec 2026-12-01): short looping clips in product-page image slots.
+// Same 16:10 frame as stills, at least 960px wide.
+export const MOTION_TYPES = ["image/gif", "video/mp4", "video/quicktime", "video/webm"] as const;
+export const MOTION_MAX_BYTES = 100 * 1024 * 1024;
+export const MOTION_MIN_WIDTH = 960;
+export const MOTION_MAX_MS = 60_000;
+export const MOTION_HINT = "Use a GIF, MP4, MOV or WebM.";
+
+export function isMotionType(type: string): boolean {
+  return (MOTION_TYPES as readonly string[]).includes(type);
+}
+
+export function checkMotionDimensions(width: number, height: number): string | null {
+  if (Math.abs(width / height - RATIO) / RATIO > TOLERANCE) return `The clip is ${width}×${height}; it must be 16:10, for example 1920×1200.`;
+  if (width < MOTION_MIN_WIDTH) return `The clip is ${width}px wide; it needs at least ${MOTION_MIN_WIDTH}px.`;
+  return null;
+}
+
+export function checkMotionDuration(ms: number): string | null {
+  if (ms <= MOTION_MAX_MS) return null;
+  return `The clip is ${Math.round(ms / 1000)} s long; motion items are at most ${MOTION_MAX_MS / 1000} s.`;
+}

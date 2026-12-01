@@ -1,8 +1,8 @@
 import { type HandleUploadBody, handleUpload } from "@vercel/blob/client";
 import { isAdmin } from "@/lib/auth/admin";
-import { MAX_BYTES, UPLOAD_TYPES } from "@/lib/media/rules";
+import { MOTION_MAX_BYTES, MOTION_TYPES, UPLOAD_TYPES } from "@/lib/media/rules";
 
-// Issues the browser a short-lived token to upload one original straight to
+// Issues the browser a short-lived token to upload one original (a still or a short clip) straight to
 // Blob (spec §3.1): the file never passes through a function, so the 4.5 MB
 // body limit doesn't apply. Signed-in admins only (401 otherwise, which the
 // client reads as "signed out"), uploads/ only.
@@ -16,7 +16,7 @@ export async function POST(request: Request) {
       onBeforeGenerateToken: async (pathname) => {
         if (!(await isAdmin())) throw new Error("unauthorized");
         if (!pathname.startsWith("uploads/")) throw new Error("uploads go under uploads/");
-        return { allowedContentTypes: [...UPLOAD_TYPES], maximumSizeInBytes: MAX_BYTES, addRandomSuffix: true };
+        return { allowedContentTypes: [...UPLOAD_TYPES, ...MOTION_TYPES], maximumSizeInBytes: MOTION_MAX_BYTES, addRandomSuffix: true };
       },
     });
     return Response.json(json);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ProductPage } from "@/content/work/types";
-import { buildPins, buildProductPage, pageImages } from "@/lib/work/derive";
+import { buildPins, buildProductPage, pageImages, resolveImage } from "@/lib/work/derive";
 
 const one: ProductPage = {
   slug: "primeone",
@@ -93,5 +93,14 @@ describe("buildPins", () => {
       [2, "b"],
       [3, "sheet"],
     ]);
+  });
+});
+
+describe("resolveImage", () => {
+  const video = { url: "https://x/k.mp4", width: 1920, height: 1200, durationMs: 4000, bytes: 123 };
+  const entry = { width: 1920, height: 1200, widths: [640, 1280], baseUrl: "https://x/k" };
+  it("carries the video of a motion entry and none for a still", () => {
+    expect(resolveImage("primeone", { id: "a" }, () => ({ ...entry, video }))?.video).toEqual(video);
+    expect(resolveImage("primeone", { id: "a" }, () => entry)).not.toHaveProperty("video");
   });
 });
