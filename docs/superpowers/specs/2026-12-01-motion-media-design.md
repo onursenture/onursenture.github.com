@@ -51,7 +51,7 @@ Onur wants to put moving things — GIFs, screen recordings, short clips — int
 
 - `media` table gets a nullable `video` jsonb column (expand-only migration): `{ url, width, height, durationMs, bytes }`.
 - `MediaRecord` / `MediaEntry` / `ResolvedImage` carry an optional `video`. The record's `key`, `baseUrl`, `widths` describe the poster, so every place that already renders a still (pins, og:image, viewer thumbnails, placeholders) keeps working unchanged.
-- MP4 stored at `media/work/<slug>/<imageId>-<hash8>.mp4`, public, 1-year cache like renditions. `deleteRenditions` also deletes the MP4 when present.
+- MP4 stored at `media/work/<slug>/<imageId>-<hash8>.mp4`, public, 1-year cache like renditions. Work media are never deleted today (only Photos call `deleteRenditions`), so no MP4 deletion is needed.
 - The content doc is unchanged: a `WorkImage.image` still points at a media key; whether that key is motion is a property of the media record.
 
 ### Upload flow
