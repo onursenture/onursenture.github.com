@@ -10,15 +10,15 @@ export interface MediaEntry extends ImageEntry {
   baseUrl: string;
 }
 
-export function toMediaEntry(record: Pick<MediaRecord, "key" | "baseUrl" | "width" | "height" | "widths">): MediaEntry {
-  return { key: record.key, baseUrl: record.baseUrl, width: record.width, height: record.height, widths: record.widths };
+export function toMediaEntry(record: Pick<MediaRecord, "key" | "baseUrl" | "width" | "height" | "widths" | "video">): MediaEntry {
+  return { key: record.key, baseUrl: record.baseUrl, width: record.width, height: record.height, widths: record.widths, ...(record.video ? { video: record.video } : {}) };
 }
 
 export function lookupWith(media: MediaEntry[]): ImageLookup {
   const byKey = new Map(media.map((entry) => [entry.key, entry]));
   return (key) => {
     const entry = byKey.get(key);
-    return entry ? { width: entry.width, height: entry.height, widths: entry.widths, baseUrl: entry.baseUrl } : findImage(key);
+    return entry ? { width: entry.width, height: entry.height, widths: entry.widths, baseUrl: entry.baseUrl, ...(entry.video ? { video: entry.video } : {}) } : findImage(key);
   };
 }
 

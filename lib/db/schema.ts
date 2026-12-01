@@ -1,4 +1,5 @@
 import { date, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import type { MotionVideo } from "../content/store";
 import type { PhotoExif, PhotoImage } from "../photos/types";
 
 // One row per external source. Written by the sync job, read by pages.
@@ -34,6 +35,7 @@ export const media = pgTable("media", {
   widths: jsonb("widths").$type<number[]>().notNull(),
   sourceHash: text("source_hash").notNull(),
   settings: text("settings").notNull(),
+  video: jsonb("video").$type<MotionVideo>(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
 });
 

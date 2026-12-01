@@ -76,5 +76,15 @@ export function describeContentStore(name: string, make: () => Promise<ContentSt
       await store.putMedia({ ...sampleMedia, height: 1599 });
       expect(await store.listMedia()).toEqual([{ ...sampleMedia, height: 1599 }]);
     });
+
+    it("round-trips a motion video and leaves stills without one", async () => {
+      const video = { url: "https://x/k.mp4", width: 1920, height: 1200, durationMs: 4000, bytes: 123 };
+      await store.putMedia({ ...sampleMedia, key: "media/motion", video });
+      await store.putMedia(sampleMedia);
+      const [motion, still] = await store.listMedia().then((all) => [all.find((m) => m.key === "media/motion"), all.find((m) => m.key === sampleMedia.key)]);
+      expect(motion?.video).toEqual(video);
+      expect(still?.video ?? null).toBeNull();
+      expect(still && "video" in still && still.video !== undefined).toBe(false);
+    });
   });
 }

@@ -1,3 +1,5 @@
+import type { MotionVideo } from "@/lib/content/store";
+
 export const TARGET_WIDTHS = [640, 1280, 2560] as const;
 
 // Encodes everything that affects image output. Bump when encoder options or
@@ -13,6 +15,8 @@ export interface ImageEntry {
   // Uploaded images (Sprint 7): the absolute Blob prefix (or /api/media-dev/
   // locally) the renditions share. Unset: the renditions are /images/<key>-*.
   baseUrl?: string;
+  // Motion items: the clip that plays in place of the still.
+  video?: MotionVideo;
 }
 
 export interface ManifestEntry extends ImageEntry {

@@ -64,11 +64,12 @@ export class DrizzleContentStore implements ContentStore {
 
   async listMedia(): Promise<MediaRecord[]> {
     const rows = await this.db.select().from(media).orderBy(media.key);
-    return rows.map((row) => ({ ...row }));
+    return rows.map(({ video, ...row }) => (video ? { ...row, video } : row));
   }
 
   async putMedia(record: MediaRecord): Promise<void> {
-    const set = { ...record, key: undefined };
-    await this.db.insert(media).values(record).onConflictDoUpdate({ target: media.key, set });
+    const row = { ...record, video: record.video ?? null };
+    const set = { ...row, key: undefined };
+    await this.db.insert(media).values(row).onConflictDoUpdate({ target: media.key, set });
   }
 }
