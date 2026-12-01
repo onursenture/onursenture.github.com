@@ -175,7 +175,9 @@ test("Nebuu: a 4:3 still is Frame on the wash, a portrait clip Natural with no w
   await site.getByLabel("Upload image").setInputFiles(".e2e-admin/fixtures/four-three.png");
   await expect(site.getByText("1600×1200 · 4:3")).toBeVisible();
   await expect(site.getByRole("radio", { name: "Frame" })).toBeChecked();
-  await expect(site.locator("img").first()).toBeVisible({ timeout: 20_000 });
+  // The cards draw the picked file at once; wait for the processed upload (its
+  // rendition in the card header) so publishing doesn't race the upload result.
+  await expect(site.locator('img[src*="/api/media-dev/"]').first()).toBeVisible({ timeout: 30_000 });
 
   const game = page.locator('[data-image="game"]');
   await game.locator("button[aria-expanded]").click();

@@ -97,7 +97,7 @@ CI runs typecheck, lint, test, build, e2e, `e2e:admin`, then a fixture build and
 - **Layout.** Everything is on `ROW_GRID`, with a `DitherRule` between rows (`components/work/blocks.tsx`, `product-header.tsx`):
   - Header: `← Home` in the label column; the `h1` lead, the intro and the facts list in the wide content.
   - `text`: heading in the label column, body in the 480px column (`type-body text-fg-soft`).
-  - `images`: heading in the label column; the grid spans the wide content (`columns` from md; 3 is `md:grid-cols-2 lg:grid-cols-3`; always 1 below md). Each image is a button that opens the viewer, with the caption and the `Design: Name` credit under it in `type-meta`. The row's `id` is the block id. `imageGridSizes(columns)` gives the `sizes` (the wide content is `100vw - 308px` from lg; Selected work uses the 3-column value).
+  - `images`: heading in the label column; the grid spans the wide content (`columns` from md; 3 is `md:grid-cols-3`, tablets included, so a third image never sits alone; always 1 below md). Each image is a button that opens the viewer, with the caption and the `Design: Name` credit under it in `type-meta`. The row's `id` is the block id. `imageGridSizes(columns)` gives the `sizes` (the wide content is `100vw - 308px` from lg; Selected work keeps its own two-then-three sizes, `SELECTED_WORK_SIZES`).
   - `icons`: the PrimeIcons grid (search, copy, licence line) in a wide row, server-rendered so the icons and the licence line are in the static HTML.
 - **Query state and viewer.**
   - The only param is `?fig=<image id>` (`lib/work/url-state.ts`); `?view`, `?tag` and unknown ids are ignored. Never read `searchParams` in these pages: one HTML per path keeps the CDN cache.

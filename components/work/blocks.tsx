@@ -17,12 +17,13 @@ type ImagesBlockView = Extract<BlockView, { kind: "images" }>;
 type IconsBlockView = Extract<Block, { kind: "icons" }>;
 type ThenBlockView = Extract<Block, { kind: "then" }>;
 
-// An images grid's columns from md: 1 is one image per row, 2 is two, 3 is two
-// from md and three from lg. Always one below md.
+// An images grid's columns from md: 1 is one image per row, 2 is two, 3 is
+// three (tablets too, so a third image never sits alone on its own row).
+// Always one below md.
 const COLUMNS: Record<Columns, string> = {
   1: "",
   2: "md:grid-cols-2",
-  3: "md:grid-cols-2 lg:grid-cols-3",
+  3: "md:grid-cols-3",
 };
 
 // `sizes` for an image in a wide row's grid (16px gaps). From lg the wide
@@ -32,7 +33,7 @@ const COLUMNS: Record<Columns, string> = {
 export function imageGridSizes(columns: Columns): string {
   const lg =
     columns === 1 ? "calc(100vw - 308px)" : columns === 2 ? "calc((100vw - 308px - 16px) / 2)" : "calc((100vw - 308px - 32px) / 3)";
-  const md = columns === 1 ? "calc(100vw - 80px)" : "calc((100vw - 80px - 16px) / 2)";
+  const md = columns === 1 ? "calc(100vw - 80px)" : columns === 2 ? "calc((100vw - 80px - 16px) / 2)" : "calc((100vw - 80px - 32px) / 3)";
   return `(min-width: 1024px) ${lg}, (min-width: 768px) ${md}, calc(100vw - 32px)`;
 }
 
