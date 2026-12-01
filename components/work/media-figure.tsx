@@ -78,7 +78,7 @@ export function naturalStyle({ width, height }: { width: number; height: number 
 // the admin's preview cards both draw it.
 export function FrameStage({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <span className={cx("relative block aspect-[16/10] w-full overflow-hidden border", className)}>
+    <span data-drawing="frame" className={cx("relative block aspect-[16/10] w-full overflow-hidden border", className)}>
       <PlaceholderWash />
       <span className="pointer-events-none absolute inset-[7%] z-10 flex items-center justify-center [container-type:size]">{children}</span>
     </span>

@@ -113,8 +113,6 @@ test("Nebuu: add, move and delete blocks, upload an image, publish", async ({ pa
   await page.locator('[data-block="highlights"] button[aria-expanded]').first().click();
   const cards = page.locator('[data-image="cards"]');
   await cards.locator("button[aria-expanded]").click();
-  await cards.getByLabel("Upload image").setInputFiles(".e2e-admin/fixtures/four-three.png");
-  await expect(cards.getByRole("alert")).toContainText("must be 16:10");
   await cards.getByLabel("Upload image").setInputFiles(".e2e-admin/fixtures/wide.png");
   await expect(cards.locator("img")).toBeVisible({ timeout: 20_000 });
   // A HEIC replaces it, converted to a JPEG in the browser.
@@ -165,6 +163,40 @@ test("Nebuu: a GIF becomes a looping clip with a poster, paused by its button wi
   // Selected work shows stills only.
   await page.goto("/");
   await expect(page.locator("#selected-work video")).toHaveCount(0);
+});
+
+test("Nebuu: a 4:3 still is Frame on the wash, a portrait clip Natural with no wash", async ({ page }) => {
+  test.setTimeout(120_000);
+  await signIn(page, "/admin/work/nebuu/");
+  await page.locator('[data-block="highlights"] button[aria-expanded]').first().click();
+
+  const site = page.locator('[data-image="site"]');
+  await site.locator("button[aria-expanded]").click();
+  await site.getByLabel("Upload image").setInputFiles(".e2e-admin/fixtures/four-three.png");
+  await expect(site.getByText("1600×1200 · 4:3")).toBeVisible();
+  await expect(site.getByRole("radio", { name: "Frame" })).toBeChecked();
+  await expect(site.locator("img").first()).toBeVisible({ timeout: 20_000 });
+
+  const game = page.locator('[data-image="game"]');
+  await game.locator("button[aria-expanded]").click();
+  await game.getByLabel("Upload image").setInputFiles(".e2e-admin/fixtures/portrait.mp4");
+  await expect(game.getByText("480×854")).toBeVisible();
+  await expect(game.getByText("Under 1280px wide: it shows at its own size, never enlarged.")).toBeVisible();
+  await game.getByRole("radio", { name: "Natural" }).check({ force: true });
+  await expect(game.getByText("Motion", { exact: true })).toBeVisible({ timeout: 90_000 });
+  await publish(page);
+
+  await page.goto("/work/nebuu/");
+  const frame = page.locator('#highlights [data-drawing="frame"]');
+  await expect(frame).toHaveCount(1);
+  await expect(frame.locator("img")).toHaveCount(1);
+  // The Nebuu clip from the test before plus this portrait one; neither sits on the wash.
+  const videos = page.locator("#highlights video");
+  await expect(videos).toHaveCount(2);
+  await expect(page.locator('#highlights [data-drawing="frame"] video')).toHaveCount(0);
+  // The portrait clip keeps its own shape: taller than wide.
+  const shapes = await videos.evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return r.height > r.width; }));
+  expect(shapes.filter(Boolean)).toHaveLength(1);
 });
 
 // A cancelable beforeunload, as closing the tab sends: true when the page asks.
