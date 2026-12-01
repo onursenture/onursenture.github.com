@@ -148,6 +148,10 @@ test("Nebuu: a GIF becomes a looping clip with a poster, paused by its button wi
   await expect(video).toHaveCount(1);
   await expect(video).toHaveAttribute("src", /\.mp4$/);
   await expect(video).toHaveAttribute("poster", /.+/);
+  // The source must actually be served (and seekable), not just named.
+  await video.scrollIntoViewIfNeeded();
+  await video.evaluate((el: HTMLVideoElement) => el.load()); // preload="none" waits for play otherwise
+  await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.readyState), { timeout: 15_000 }).toBeGreaterThanOrEqual(2);
 
   // The pause button sits above the viewer opener: a real click must pause the
   // clip and leave the viewer closed.
