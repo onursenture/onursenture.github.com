@@ -203,16 +203,19 @@ export function PageEditor({ init, locked, entries: initialEntries, live, hasRep
                   issues={shown}
                   revealed={revealed}
                   renderUpload={(image: WorkImage) => (
-                    <UploadSlot
-                      slug={page.slug}
-                      imageId={image.id}
-                      mode={uploadMode}
-                      hasImage={Boolean(image.image)}
-                      onUploaded={(key, entry) => {
-                        setEntries((current) => ({ ...current, [key]: entry }));
-                        pointImageAt(image.id, key);
-                      }}
-                    />
+                    <>
+                      <UploadSlot
+                        slug={page.slug}
+                        imageId={image.id}
+                        mode={uploadMode}
+                        hasImage={Boolean(image.image)}
+                        onUploaded={(key, entry) => {
+                          setEntries((current) => ({ ...current, [key]: entry }));
+                          pointImageAt(image.id, key);
+                        }}
+                      />
+                      {image.image && entries[image.image]?.video ? <p className="mt-1 type-label text-fg-muted">Motion</p> : null}
+                    </>
                   )}
                   onToggle={() => {
                     // A card reopened by hand starts closed again, not revealed.
