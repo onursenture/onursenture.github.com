@@ -47,11 +47,21 @@ describe("processImage", () => {
     expect((await sharp(storage.files.get(`${record.key}-640.jpg`)!).metadata()).width).toBe(640);
   });
 
-  it("rejects a 4:3 image and an unreadable file, writing nothing", async () => {
+  it("accepts a 1600x1200 image", async () => {
+    const result = await processImage(await png(1600, 1200), { slug: "nebuu", imageId: "cards" }, memory(), now);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.record).toMatchObject({ width: 1600, height: 1200 });
+  });
+
+  it("refuses a 4:1 image, a tiny one and an unreadable file, writing nothing", async () => {
     const storage = memory();
-    expect(await processImage(await png(1600, 1200), { slug: "nebuu", imageId: "cards" }, storage, now)).toEqual({
+    expect(await processImage(await png(1600, 400), { slug: "nebuu", imageId: "cards" }, storage, now)).toEqual({
       ok: false,
-      reason: "The image is 1600×1200; it must be 16:10, for example 2560×1600.",
+      reason: "The image is 1600×400; product-page images take ratios from 1:3 to 3:1.",
+    });
+    expect(await processImage(await png(300, 200), { slug: "nebuu", imageId: "cards" }, storage, now)).toEqual({
+      ok: false,
+      reason: "The image is 300px wide; it needs at least 320px.",
     });
     expect(await processImage(Buffer.from("not an image"), { slug: "nebuu", imageId: "cards" }, storage, now)).toEqual({
       ok: false,

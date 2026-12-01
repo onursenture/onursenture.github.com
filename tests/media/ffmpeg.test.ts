@@ -68,7 +68,14 @@ describe("transcodeMotion", () => {
     expect(await probeMotion(output)).toMatchObject(size);
   });
 
-  it("caps width at 1920", async () => {
+  it("caps the longer side at 1920 and keeps a portrait source's ratio", async () => {
+    const { size } = await transcode(await makeClip(dir, { size: "1200x1920", seconds: 1, format: "mp4" }));
+    expect(size).toEqual({ width: 1200, height: 1920 });
+    const big = await transcode(await makeClip(dir, { size: "2400x3840", seconds: 1, format: "mp4" }));
+    expect(big.size).toEqual({ width: 1200, height: 1920 });
+  });
+
+  it("caps a landscape source at 1920 wide", async () => {
     const { size, output } = await transcode(await makeClip(dir, { size: "2560x1600", seconds: 1, format: "mp4" }));
     expect(size).toEqual({ width: 1920, height: 1200 });
     expect(await probeMotion(output)).toMatchObject(size);

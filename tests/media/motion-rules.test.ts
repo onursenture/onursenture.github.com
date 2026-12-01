@@ -1,23 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { toMediaEntry } from "@/lib/images/lookup";
-import { checkMotionDimensions, checkMotionDuration, isMotionType, MOTION_HINT, MOTION_MAX_BYTES, MOTION_MAX_MS, MOTION_MIN_WIDTH, MOTION_TYPES } from "@/lib/media/rules";
+import { checkMotionDuration, isMotionType, MOTION_HINT, MOTION_MAX_BYTES, MOTION_MAX_MS, MOTION_TYPES } from "@/lib/media/rules";
 
 describe("motion rules", () => {
   it("name the accepted types and limits", () => {
     expect(MOTION_TYPES).toEqual(["image/gif", "video/mp4", "video/quicktime", "video/webm"]);
     expect(MOTION_MAX_BYTES).toBe(100 * 1024 * 1024);
-    expect(MOTION_MIN_WIDTH).toBe(960);
     expect(MOTION_MAX_MS).toBe(60_000);
     expect(MOTION_HINT).toBe("Use a GIF, MP4, MOV or WebM.");
-  });
-  it("accept 16:10 from 960px wide", () => {
-    expect(checkMotionDimensions(960, 600)).toBeNull();
-    expect(checkMotionDimensions(1920, 1200)).toBeNull();
-    expect(checkMotionDimensions(961, 601)).toBeNull();
-  });
-  it("reject small clips and other ratios with the reason", () => {
-    expect(checkMotionDimensions(800, 500)).toBe("The clip is 800px wide; it needs at least 960px.");
-    expect(checkMotionDimensions(1080, 1920)).toBe("The clip is 1080×1920; it must be 16:10, for example 1920×1200.");
   });
   it("cap the duration at 60 s", () => {
     expect(checkMotionDuration(60_000)).toBeNull();

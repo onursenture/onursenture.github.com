@@ -72,11 +72,19 @@ describe("processMotion", () => {
     expect(storage.files.has(`${result.record.key}.mp4`)).toBe(true);
   });
 
-  it("refuses a portrait clip and writes nothing", async () => {
+  it("takes a portrait clip as it is", async () => {
     const storage = memory();
-    expect(await processMotion(await clip({ size: "1080x1920", seconds: 1, format: "mp4" }), target, storage, now)).toEqual({
+    const result = await processMotion(await clip({ size: "886x1920", seconds: 1, format: "mp4" }), target, storage, now);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.record.video).toMatchObject({ width: 886, height: 1920 });
+  });
+
+  it("refuses a 4:1 clip and writes nothing", async () => {
+    const storage = memory();
+    expect(await processMotion(await clip({ size: "1600x400", seconds: 1, format: "mp4" }), target, storage, now)).toEqual({
       ok: false,
-      reason: "The clip is 1080×1920; it must be 16:10, for example 1920×1200.",
+      reason: "The clip is 1600×400; product-page clips take ratios from 1:3 to 3:1.",
     });
     expect(storage.files.size).toBe(0);
   });

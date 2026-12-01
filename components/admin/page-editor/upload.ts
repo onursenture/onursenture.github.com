@@ -4,7 +4,7 @@ import { upload } from "@vercel/blob/client";
 import { processUploadAction } from "@/app/admin/actions";
 import type { ActionResult } from "@/lib/admin/results";
 import type { MediaEntry } from "@/lib/images/lookup";
-import { MAX_BYTES, MOTION_MAX_BYTES, checkDimensions, checkMotionDimensions, checkMotionDuration, checkType, isMotionType } from "@/lib/media/rules";
+import { MAX_BYTES, MOTION_MAX_BYTES, checkMotionDuration, checkType, checkWorkDimensions, isMotionType } from "@/lib/media/rules";
 import { heicToJpeg } from "../heic";
 import { readClipMetadata } from "./clip-metadata";
 
@@ -59,14 +59,14 @@ async function sendSource(file: File, type: string, pathname: string, mode: "blo
   return { source: data.source };
 }
 
-// A clip: checked in the browser (size, 16:10, length), uploaded, then the
+// A clip: checked in the browser (size, ratio, length), uploaded, then the
 // video route transcodes it. If the browser can't read the clip, it goes up
 // anyway and the server decides.
 async function uploadClip(file: File, kind: { type: string; extension: string }, target: { slug: string; imageId: string }, mode: "blob" | "local", onPhase?: (phase: "processing") => void): Promise<UploadResult> {
   if (file.size > MOTION_MAX_BYTES) return refused("The file is larger than 100 MB.", target.slug, target.imageId);
   try {
     const meta = await readClipMetadata(file);
-    const problem = checkMotionDimensions(meta.width, meta.height) ?? (meta.durationMs === null ? null : checkMotionDuration(meta.durationMs));
+    const problem = checkWorkDimensions(meta.width, meta.height, "clip") ?? (meta.durationMs === null ? null : checkMotionDuration(meta.durationMs));
     if (problem) return refused(problem, target.slug, target.imageId);
   } catch {
     // Let the server decide.
@@ -87,7 +87,7 @@ async function uploadClip(file: File, kind: { type: string; extension: string },
   }
 }
 
-// Checks the file in the browser first (type, size, 16:10), so a wrong file
+// Checks the file in the browser first (type, size, ratio), so a wrong file
 // is never uploaded; then uploads the original (Blob, or the local route) and
 // asks the server to render it. The server checks everything again. A HEIC
 // is converted to a JPEG first and goes through the same checks.
@@ -101,7 +101,7 @@ export async function uploadImage(picked: File, target: { slug: string; imageId:
   if (typeProblem) return refused(typeProblem, target.slug, target.imageId);
   if (file.size > MAX_BYTES) return refused("The file is larger than 25 MB.", target.slug, target.imageId);
   const bitmap = await createImageBitmap(file);
-  const sizeProblem = checkDimensions(bitmap.width, bitmap.height);
+  const sizeProblem = checkWorkDimensions(bitmap.width, bitmap.height, "image");
   bitmap.close();
   if (sizeProblem) return refused(sizeProblem, target.slug, target.imageId);
 

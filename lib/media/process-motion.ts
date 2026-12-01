@@ -5,7 +5,7 @@ import { join } from "node:path";
 import type { MediaRecord } from "@/lib/content/store";
 import { MotionTimeout, MotionUnreadable, extractPoster, probeMotion, transcodeMotion } from "./ffmpeg";
 import { processImageWith, type UploadTarget } from "./process";
-import { checkMotionDimensions, checkMotionDuration } from "./rules";
+import { checkMotionDuration, checkWorkDimensions } from "./rules";
 import type { MediaStorage } from "./storage";
 
 const UNREADABLE = "The file is not a readable clip.";
@@ -44,7 +44,7 @@ export async function processMotion(
     // A duration of 0 means the container did not say (some WebM); the MP4 is checked below.
     const tooLong = probe.durationMs > 0 ? checkMotionDuration(probe.durationMs) : null;
     if (tooLong) return { ok: false, reason: tooLong };
-    const badSize = checkMotionDimensions(probe.width, probe.height);
+    const badSize = checkWorkDimensions(probe.width, probe.height, "clip");
     if (badSize) return { ok: false, reason: badSize };
 
     const size = await transcodeMotion(source, output, probe, left());

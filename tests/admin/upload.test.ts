@@ -49,11 +49,17 @@ describe("uploadImage with clips", () => {
     expect(upload).toHaveBeenCalledWith("uploads/primeng/hero.mov", expect.any(File), expect.objectContaining({ contentType: "video/quicktime" }));
   });
 
-  it("refuses a clip that is not 16:10 before uploading", async () => {
-    readClipMetadata.mockResolvedValue({ width: 1000, height: 1000, durationMs: 1000 });
+  it("refuses a clip outside 1:3 to 3:1 before uploading", async () => {
+    readClipMetadata.mockResolvedValue({ width: 1600, height: 400, durationMs: 1000 });
     const result = await uploadImage(clip("a.mp4", "video/mp4"), target, "blob");
-    expect(result.status).toBe("invalid");
+    expect(result).toMatchObject({ status: "invalid" });
+    expect(JSON.stringify(result)).toContain("The clip is 1600×400; product-page clips take ratios from 1:3 to 3:1.");
     expect(upload).not.toHaveBeenCalled();
+  });
+
+  it("accepts a 480x854 portrait clip", async () => {
+    readClipMetadata.mockResolvedValue({ width: 480, height: 854, durationMs: 1000 });
+    expect((await uploadImage(clip("a.mp4", "video/mp4"), target, "blob")).status).toBe("ok");
   });
 
   it("refuses a clip over 60 s but skips the duration check for a gif", async () => {
@@ -119,5 +125,19 @@ describe("uploadImage with stills", () => {
     const result = await uploadImage(png, target, "blob");
     expect(processUploadAction).toHaveBeenCalledWith({ source: "https://blob.test/clip", ...target });
     expect(result).toMatchObject({ status: "ok", key: "still" });
+  });
+
+  it("refuses a 1600x400 still before uploading", async () => {
+    vi.stubGlobal("createImageBitmap", vi.fn(async () => ({ width: 1600, height: 400, close() {} })));
+    const png = new File([new Uint8Array(1)], "a.png", { type: "image/png" });
+    const result = await uploadImage(png, target, "blob");
+    expect(JSON.stringify(result)).toContain("The image is 1600×400; product-page images take ratios from 1:3 to 3:1.");
+    expect(processUploadAction).not.toHaveBeenCalled();
+  });
+
+  it("accepts a 640x960 still", async () => {
+    vi.stubGlobal("createImageBitmap", vi.fn(async () => ({ width: 640, height: 960, close() {} })));
+    const png = new File([new Uint8Array(1)], "a.png", { type: "image/png" });
+    expect((await uploadImage(png, target, "blob")).status).toBe("ok");
   });
 });

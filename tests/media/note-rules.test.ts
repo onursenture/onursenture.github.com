@@ -1,7 +1,7 @@
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { processImage, processImageWith } from "@/lib/media/process";
-import { checkDimensions, checkNoteDimensions } from "@/lib/media/rules";
+import { checkNoteDimensions } from "@/lib/media/rules";
 import type { MediaStorage } from "@/lib/media/storage";
 
 const now = new Date("2026-10-04T10:00:00.000Z");
@@ -41,9 +41,6 @@ describe("checkNoteDimensions", () => {
     expect(checkNoteDimensions(300, 300)).toBe("The image is 300px wide; it needs at least 320px.");
   });
 
-  it("leaves the product-page rule as it was", () => {
-    expect(checkDimensions(1600, 1200)).not.toBeNull();
-  });
 });
 
 describe("processImageWith", () => {
