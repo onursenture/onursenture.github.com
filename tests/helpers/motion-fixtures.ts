@@ -8,7 +8,7 @@ const run = promisify(execFile);
 export interface ClipOptions {
   size: string;
   seconds: number;
-  format: "mp4" | "gif" | "mov";
+  format: "mp4" | "gif" | "mov" | "webm";
   audio?: boolean;
   hlg?: boolean;
   rotate90?: boolean;
@@ -26,6 +26,8 @@ export async function makeClip(dir: string, opts: ClipOptions): Promise<string> 
   if (format === "gif") {
     // testsrc2 rounds odd sizes to even; scale afterwards so odd GIFs stay odd.
     args.push("-vf", `scale=${size.replace("x", ":")}:flags=neighbor`, out);
+  } else if (format === "webm") {
+    args.push("-c:v", "libvpx-vp9", "-b:v", "1M", "-pix_fmt", "yuv420p", out);
   } else {
     args.push("-c:v", "libx264", "-preset", "ultrafast");
     if (hlg) {
