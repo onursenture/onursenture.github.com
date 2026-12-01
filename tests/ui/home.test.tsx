@@ -146,7 +146,7 @@ describe("SelectedWork", () => {
     expect(markup).toContain("inset-[7%]");
     expect(markup).toContain("<picture");
     expect(markup).not.toContain("<video");
-    expect(markup).not.toContain("max-h-[70dvh]");
+    expect(markup).not.toContain("70dvh");
   });
 
   it("is a wide row in a three-column grid, and renders nothing without pins", () => {

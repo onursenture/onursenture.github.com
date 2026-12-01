@@ -41,7 +41,7 @@ export function MediaButton(figure: MediaFigureProps) {
       data-media={media.id}
       onClick={() => open?.(media.id)}
       aria-label={label}
-      className="block w-full cursor-zoom-in text-left"
+      className={cx("block cursor-zoom-in text-left", figureDrawing(media, figure.frame) === "natural" ? "w-fit max-w-full" : "w-full")}
     >
       <MediaFigure {...figure} />
     </button>

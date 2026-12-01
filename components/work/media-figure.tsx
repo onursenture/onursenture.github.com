@@ -58,6 +58,17 @@ function frameStyle({ width, height }: { width: number; height: number }): CSSPr
   };
 }
 
+// Natural: own ratio, a reserved box before load, never wider than its own
+// pixels, the cell, or what the 70dvh height cap allows at its ratio.
+function naturalStyle({ width, height }: { width: number; height: number }): CSSProperties {
+  return {
+    width: `min(${width}px, calc(70dvh * ${width / height}))`,
+    maxWidth: "100%",
+    height: "auto",
+    aspectRatio: `${width} / ${height}`,
+  };
+}
+
 // True when the figure renders a playing clip rather than a picture.
 export function isMotion(media: ImageView, still = false): boolean {
   return Boolean(media.image?.video) && !still;
@@ -78,13 +89,13 @@ export function MediaFigure({ media, sizes, ratio, label, bare = false, fit = fa
   const drawing = fit || ratio ? "fill" : figureDrawing(media, frame);
   const mediaClass =
     drawing === "frame"
-      ? "block h-auto border"
+      ? "block h-auto border object-contain"
       : drawing === "natural"
-        ? "block h-auto w-auto max-h-[70dvh] max-w-full border"
+        ? "block h-auto border object-contain"
         : fit
           ? "mx-auto max-h-[62dvh] w-auto max-w-full border object-contain"
           : cx("w-full border object-cover object-top", ratio ?? "aspect-[16/10]");
-  const style = drawing === "frame" && size ? frameStyle(size) : undefined;
+  const style = size ? (drawing === "frame" ? frameStyle(size) : drawing === "natural" ? naturalStyle(size) : undefined) : undefined;
 
   let content: ReactNode = null;
   if (media.image?.video && !still) {
@@ -115,7 +126,7 @@ export function MediaFigure({ media, sizes, ratio, label, bare = false, fit = fa
     return (
       <span className={cx("relative block aspect-[16/10] w-full overflow-hidden border", className)}>
         <PlaceholderWash />
-        <span className="absolute inset-[7%] flex items-center justify-center [container-type:size]">{content}</span>
+        <span className="pointer-events-none absolute inset-[7%] z-10 flex items-center justify-center [container-type:size]">{content}</span>
       </span>
     );
   }

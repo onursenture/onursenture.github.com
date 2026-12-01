@@ -108,6 +108,8 @@ describe("MediaFigure drawings", () => {
     expect(markup).toContain("inset-[7%]");
     expect(markup).toContain("max-width:640px");
     expect(markup).toContain("max-height:960px");
+    expect(markup).toContain("object-contain");
+    expect(markup).toContain("pointer-events-none");
     expect(markup).not.toContain("object-cover");
   });
 
@@ -115,7 +117,9 @@ describe("MediaFigure drawings", () => {
     const media = still(640, 960, "natural");
     expect(figureDrawing(media)).toBe("natural");
     const markup = html(<MediaFigure media={media} sizes="100vw" />);
-    expect(markup).toContain("max-h-[70dvh]");
+    expect(markup).toContain("width:min(640px, calc(70dvh * 0.6666666666666666))");
+    expect(markup).toContain("max-width:100%");
+    expect(markup).toContain("aspect-ratio:640 / 960");
     expect(markup).not.toContain("aspect-[16/10]");
     expect(markup).not.toContain("inset-0");
   });
@@ -149,7 +153,8 @@ describe("MediaFigure drawings", () => {
 
   it("draws a Natural clip at its own ratio with a hugging wrapper", () => {
     const markup = html(<MediaFigure media={clip(886, 1920, "natural")} sizes="100vw" />);
-    expect(markup).toContain("max-h-[70dvh]");
+    expect(markup).toContain("width:min(886px, calc(70dvh * 0.46145833333333336))");
+    expect(markup).toContain("aspect-ratio:886 / 1920");
     expect(markup).toMatch(/<span class="group relative block w-fit[^"]*"><video/);
     expect(markup).not.toContain("inset-[7%]");
   });

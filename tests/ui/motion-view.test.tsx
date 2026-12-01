@@ -173,6 +173,22 @@ describe("MotionView", () => {
   });
 });
 
+describe("MediaButton with a Frame clip", () => {
+  it("lifts the pass-through media layer above the opener while the pause button takes clicks", () => {
+    const media: ImageView = {
+      id: "hero", caption: "Hero", credits: [], fig: 1, label: "FIG. 01", context: "",
+      image: { ...image, width: 886, height: 1920, video: { ...image.video, width: 886, height: 1920 } },
+    };
+    const host = mount(<MediaButton media={media} sizes="100vw" />);
+    const opener = host.querySelector("button[data-media]") as HTMLElement;
+    const pauser = Array.from(host.querySelectorAll("button")).find((b) => b !== opener) as HTMLElement;
+    const layer = pauser.closest("span.z-10") as HTMLElement;
+    expect(layer.className).toContain("pointer-events-none");
+    expect(pauser.className).toContain("pointer-events-auto");
+    expect(host.querySelectorAll("button button")).toHaveLength(0);
+  });
+});
+
 describe("MediaButton with a clip", () => {
   const media: ImageView = { id: "hero", caption: "Hero", credits: [], image, fig: 1, label: "FIG. 01", context: "" };
 

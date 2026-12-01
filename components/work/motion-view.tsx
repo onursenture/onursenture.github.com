@@ -138,7 +138,7 @@ export function MotionView({
           type="button"
           onClick={toggle}
           aria-label={playing ? "Pause animation" : "Play animation"}
-          className="absolute right-2 bottom-2 z-10 inline-flex min-h-6 min-w-6 items-center justify-center border bg-bg px-1.5 type-label text-fg opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+          className="pointer-events-auto absolute right-2 bottom-2 z-10 inline-flex min-h-6 min-w-6 items-center justify-center border bg-bg px-1.5 type-label text-fg opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
         >
           {playing ? "Pause" : "Play"}
         </button>
