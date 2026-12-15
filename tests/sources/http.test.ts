@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HttpError, fetchJson, fetchText, fetchTextRetrying, httpUrl } from "@/lib/sources/http";
+import { ChallengeError, HttpError, fetchJson, fetchText, fetchTextRetrying, httpUrl } from "@/lib/sources/http";
 
 function recordingFetch(status = 200, body = "ok") {
   const calls: { url: string; headers: Headers }[] = [];
@@ -27,6 +27,15 @@ describe("fetchText", () => {
     expect(error).toBeInstanceOf(HttpError);
     expect(error.status).toBe(404);
     expect(error.message).toBe("https://a.test/x returned 404");
+  });
+
+  it("throws a ChallengeError on an AWS WAF bot challenge, even with a 2xx status", async () => {
+    const impl = (async () =>
+      new Response(null, { status: 202, headers: { "x-amzn-waf-action": "challenge" } })) as typeof globalThis.fetch;
+    const error = await fetchText(impl, "https://a.test/x").catch((e) => e);
+    expect(error).toBeInstanceOf(ChallengeError);
+    expect(error).toBeInstanceOf(HttpError);
+    expect(error.message).toBe("https://a.test/x answered with a bot challenge (challenge)");
   });
 
   it("fetchJson keeps an explicit Accept and adds the user agent", async () => {

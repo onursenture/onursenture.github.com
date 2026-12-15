@@ -6,10 +6,9 @@ import {
   booksSchema,
   goodreads,
   mergeBooks,
-  parseProfile,
+  parseReadingWidget,
   parseShelfWidget,
   parseYearInBooks,
-  profileDate,
   yearsToFetch,
 } from "@/lib/sources/goodreads";
 import { fakeFetch, fixture } from "../helpers/fixtures";
@@ -31,44 +30,42 @@ const book = (title: string, fields: Partial<Book> = {}): Book => ({
 });
 const cover = (id: number) => `https://i.gr-assets.com/images/S/compressed.photo.goodreads.com/books/1600000000l/${id}._SY345_.jpg`;
 
-describe("profileDate", () => {
-  it("reads the profile's Istanbul time", () => {
-    expect(profileDate("Aug 14, 2026 06:07AM")).toBe("2026-08-14T03:07:00.000Z");
-    expect(profileDate("May 12, 2026 12:34PM")).toBe("2026-05-12T09:34:00.000Z");
-    expect(profileDate("Jan 1, 2026 12:05AM")).toBe("2025-12-31T21:05:00.000Z");
-  });
-
-  it("returns empty for anything else", () => {
-    expect(profileDate("yesterday")).toBe("");
-  });
-});
-
-describe("parseProfile", () => {
-  it("reads the shown currently-reading books and the shelf's real size", () => {
-    const { visible, count } = parseProfile(fixture("goodreads-profile.html"));
-    // Raised from the recorded 4 (see the fixture's comment).
-    expect(count).toBe(5);
-    expect(visible.map((b) => b.title)).toEqual([
+describe("parseReadingWidget", () => {
+  it("reads every book on the currently-reading shelf, most recently added first", () => {
+    const books = parseReadingWidget(fixture("goodreads-widget-currently-reading.js"));
+    expect(books.map((b) => b.title)).toEqual([
       "Harry Potter and the Deathly Hallows (Harry Potter, #7)",
       "Educated",
       "Mutluluğun Mimarisi",
+      "The Design of Everyday Things",
+      "Piranesi",
     ]);
-    expect(visible[0]).toMatchObject({
+    expect(books[0]).toEqual({
+      title: "Harry Potter and the Deathly Hallows (Harry Potter, #7)",
       author: "J.K. Rowling",
       cover: cover(58613224).replace("1600000000l", "1627042661l"),
+      numRating: 0,
+      review: "",
       link: "https://www.goodreads.com/review/show/8221997918",
-      addedAt: "2026-08-14T03:07:00.000Z",
+      date: "",
       readAt: "",
+      addedAt: "",
     });
   });
 
-  it("throws on a page without shelf counts (a sign-in page)", () => {
-    expect(() => parseProfile("<html><title>Sign in</title></html>")).toThrow("no currently-reading shelf count");
+  it("leaves the cover empty for Goodreads' nophoto placeholder", () => {
+    const piranesi = parseReadingWidget(fixture("goodreads-widget-currently-reading.js")).at(-1)!;
+    expect(piranesi).toMatchObject({ title: "Piranesi", author: "Susanna Clarke", cover: "" });
   });
 
   it("accepts an empty shelf", () => {
-    const html = '<a href="/review/list/1?shelf=currently-reading">currently-reading&lrm; (0)</a>';
-    expect(parseProfile(html)).toEqual({ visible: [], count: 0 });
+    const js = "  var widget_code = '  <div class=\\\"gr_custom_container_t1\\\"><\\/div>\\n'";
+    expect(parseReadingWidget(js)).toEqual([]);
+  });
+
+  it("throws on anything but the widget script (an empty bot challenge, a sign-in page)", () => {
+    expect(() => parseReadingWidget("")).toThrow("no widget_code");
+    expect(() => parseReadingWidget("<html><title>Sign in</title></html>")).toThrow("no widget_code");
   });
 });
 
@@ -133,16 +130,16 @@ describe("bookKey", () => {
 });
 
 describe("mergeBooks", () => {
-  const profile = () => parseProfile(fixture("goodreads-profile.html"));
+  const reading = () => parseReadingWidget(fixture("goodreads-widget-currently-reading.js"));
   const year = () => parseYearInBooks(fixture("goodreads-year-2026.html"));
 
   it("keeps every stored read book with its RSS-era fields", () => {
-    const merged = mergeBooks({ profile: profile(), yearBooks: year(), previous: snapshot(), now: NOW });
+    const merged = mergeBooks({ reading: reading(), yearBooks: year(), previous: snapshot(), now: NOW });
     for (const stored of snapshot().read) expect(merged.read).toContainEqual(stored);
   });
 
   it("adds a book new to Year in Books as undated", () => {
-    const merged = mergeBooks({ profile: profile(), yearBooks: year(), previous: snapshot(), now: NOW });
+    const merged = mergeBooks({ reading: reading(), yearBooks: year(), previous: snapshot(), now: NOW });
     expect(merged.read).toHaveLength(4);
     expect(merged.read.find((b) => b.title === "Bonsai")).toEqual({
       title: "Bonsai",
@@ -160,7 +157,7 @@ describe("mergeBooks", () => {
   it("dates a book finished since the last sync to this sync, keeping its stored record", () => {
     const reading = book("Finished", { cover: cover(42), addedAt: "2026-09-01T00:00:00.000Z", date: "2026-09-01T00:00:00.000Z" });
     const merged = mergeBooks({
-      profile: { visible: [], count: 0 },
+      reading: [],
       yearBooks: [{ title: "Finished", author: "Someone", cover: cover(42), link: "https://www.goodreads.com/book/show/42" }],
       previous: { currentlyReading: [reading], read: [] },
       now: NOW,
@@ -169,22 +166,13 @@ describe("mergeBooks", () => {
     expect(merged.read).toEqual([{ ...reading, readAt: NOW.toISOString(), date: NOW.toISOString() }]);
   });
 
-  it("keeps the stored record of each shown book and fills the hidden rest of the shelf", () => {
-    const merged = mergeBooks({ profile: profile(), yearBooks: year(), previous: snapshot(), now: NOW });
-    const stored = snapshot().currentlyReading;
-    // The profile shows three of five; the two stored books it hides fill
-    // the rest, newest first.
-    expect(merged.currentlyReading).toEqual(stored);
+  it("keeps the stored record of each book still on the shelf", () => {
+    const merged = mergeBooks({ reading: reading(), yearBooks: year(), previous: snapshot(), now: NOW });
+    expect(merged.currentlyReading).toEqual(snapshot().currentlyReading);
   });
 
-  it("fills only as many hidden books as the shelf is missing", () => {
-    const merged = mergeBooks({ profile: { ...profile(), count: 4 }, yearBooks: [], previous: snapshot(), now: NOW });
-    expect(merged.currentlyReading.map((b) => b.title).at(-1)).toBe("The Design of Everyday Things");
-    expect(merged.currentlyReading).toHaveLength(4);
-  });
-
-  it("doesn't fill past the shelf's size", () => {
-    const merged = mergeBooks({ profile: { ...profile(), count: 3 }, yearBooks: [], previous: snapshot(), now: NOW });
+  it("drops a book that left the shelf", () => {
+    const merged = mergeBooks({ reading: reading().slice(0, 3), yearBooks: [], previous: snapshot(), now: NOW });
     expect(merged.currentlyReading.map((b) => b.title)).toEqual([
       "Harry Potter and the Deathly Hallows (Harry Potter, #7)",
       "Educated",
@@ -192,31 +180,25 @@ describe("mergeBooks", () => {
     ]);
   });
 
-  it("never fills the shelf with a book that has since been read", () => {
-    const shown = book("Shown", { cover: cover(1) });
-    const finished = book("Finished", { cover: cover(2), date: "2026-09-01T00:00:00.000Z" });
+  it("dates a book new to the shelf to this sync and puts it first", () => {
     const merged = mergeBooks({
-      profile: { visible: [shown], count: 2 },
-      yearBooks: [{ title: "Finished", author: "Someone", cover: cover(2), link: "https://www.goodreads.com/book/show/2" }],
-      previous: { currentlyReading: [finished, shown], read: [book("Old", { cover: cover(3) })] },
+      reading: [book("New", { cover: cover(7), date: "", addedAt: "" }), ...reading()],
+      yearBooks: [],
+      previous: snapshot(),
       now: NOW,
     });
-    expect(merged.currentlyReading.map((b) => b.title)).toEqual(["Shown"]);
+    expect(merged.currentlyReading[0]).toMatchObject({ title: "New", date: NOW.toISOString(), addedAt: NOW.toISOString() });
+    expect(merged.currentlyReading).toHaveLength(6);
   });
 
-  it("dates a newly shown book by its profile date, or this sync without one", () => {
-    const merged = mergeBooks({
-      profile: { visible: [book("New", { cover: cover(7), date: "", addedAt: "" })], count: 1 },
-      yearBooks: [],
-      previous: null,
-      now: NOW,
-    });
-    expect(merged.currentlyReading[0]).toMatchObject({ date: NOW.toISOString(), addedAt: NOW.toISOString() });
+  it("keeps at most ten books", () => {
+    const shelf = Array.from({ length: 12 }, (_, i) => book(`Book ${i}`, { cover: cover(100 + i), date: "", addedAt: "" }));
+    expect(mergeBooks({ reading: shelf, yearBooks: [], previous: null, now: NOW }).currentlyReading).toHaveLength(10);
   });
 
   it("gives a new book its full title from the shelf widget", () => {
     const merged = mergeBooks({
-      profile: { visible: [], count: 0 },
+      reading: [],
       yearBooks: [{ title: "Valve", author: "Valve", cover: cover(13626073), link: "https://www.goodreads.com/book/show/13626073-valve" }],
       fullTitles: parseShelfWidget(fixture("goodreads-widget-read.js")),
       previous: null,
@@ -227,7 +209,7 @@ describe("mergeBooks", () => {
 
   it("mends a stored short title, and never renames a book", () => {
     const merged = mergeBooks({
-      profile: { visible: [], count: 0 },
+      reading: [],
       yearBooks: [],
       fullTitles: new Map([
         ["id:13626073", "Valve: Handbook for New Employees"],
@@ -243,7 +225,7 @@ describe("mergeBooks", () => {
   });
 
   it("orders the read list newest first", () => {
-    const merged = mergeBooks({ profile: profile(), yearBooks: year(), previous: snapshot(), now: NOW });
+    const merged = mergeBooks({ reading: reading(), yearBooks: year(), previous: snapshot(), now: NOW });
     expect(merged.read.map((b) => b.title)).toEqual([
       "Bonsai",
       "Joseph Müller-Brockman, Pioneer of Swiss Graphic Design",
@@ -266,13 +248,13 @@ describe("yearsToFetch", () => {
 });
 
 describe("goodreads.fetch", () => {
-  const profileUrl = "https://www.goodreads.com/user/show/8143905";
+  const readingUrl = `https://www.goodreads.com/review/custom_widget/8143905.x?shelf=currently-reading&num_books=50&sort=date_added&order=d&widget_id=sync-currently-reading-${NOW.getTime()}`;
   const yearUrl = "https://www.goodreads.com/user/year_in_books/2026/8143905";
-  const widgetUrl = `https://www.goodreads.com/review/custom_widget/8143905.x?shelf=read&num_books=100&sort=date_read&order=d&widget_id=sync${NOW.getTime()}`;
+  const widgetUrl = `https://www.goodreads.com/review/custom_widget/8143905.x?shelf=read&num_books=100&sort=date_read&order=d&widget_id=sync-read-${NOW.getTime()}`;
 
-  it("merges the profile and Year in Books into the stored snapshot", async () => {
+  it("merges the reading widget and Year in Books into the stored snapshot", async () => {
     const fetch = fakeFetch({
-      [profileUrl]: { body: fixture("goodreads-profile.html") },
+      [readingUrl]: { body: fixture("goodreads-widget-currently-reading.js") },
       [yearUrl]: { body: fixture("goodreads-year-2026.html") },
     });
     const books = await goodreads.fetch({ fetch, env: {}, previous: snapshot(), now: NOW });
@@ -282,7 +264,7 @@ describe("goodreads.fetch", () => {
 
   it("retries a Year in Books page that never answered", async () => {
     const routes = fakeFetch({
-      [profileUrl]: { body: fixture("goodreads-profile.html") },
+      [readingUrl]: { body: fixture("goodreads-widget-currently-reading.js") },
       [yearUrl]: { body: fixture("goodreads-year-2026.html") },
     });
     let hung = false;
@@ -300,7 +282,7 @@ describe("goodreads.fetch", () => {
 
   it("reads full titles from the shelf widget", async () => {
     const fetch = fakeFetch({
-      [profileUrl]: { body: fixture("goodreads-profile.html") },
+      [readingUrl]: { body: fixture("goodreads-widget-currently-reading.js") },
       [yearUrl]: { body: fixture("goodreads-year-2026.html") },
       [widgetUrl]: { body: fixture("goodreads-widget-read.js") },
     });
@@ -313,7 +295,7 @@ describe("goodreads.fetch", () => {
 
   it("keeps Year in Books' titles when the widget fails", async () => {
     const fetch = fakeFetch({
-      [profileUrl]: { body: fixture("goodreads-profile.html") },
+      [readingUrl]: { body: fixture("goodreads-widget-currently-reading.js") },
       [yearUrl]: { body: fixture("goodreads-year-2026.html") },
       [widgetUrl]: { status: 500, body: "" },
     });
@@ -321,14 +303,36 @@ describe("goodreads.fetch", () => {
     expect(books.read.map((b) => b.title)).toContain("Bozkır");
   });
 
+  it("never asks for the profile, which answers scripts with a bot challenge", async () => {
+    const urls: string[] = [];
+    const routes = fakeFetch({
+      [readingUrl]: { body: fixture("goodreads-widget-currently-reading.js") },
+      [yearUrl]: { body: fixture("goodreads-year-2026.html") },
+    });
+    const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      urls.push(String(input));
+      return routes(input, init);
+    }) as typeof globalThis.fetch;
+    await goodreads.fetch({ fetch, env: {}, previous: snapshot(), now: NOW });
+    expect(urls.some((url) => url.includes("/user/show/"))).toBe(false);
+  });
+
+  it("throws when the reading widget fails, so the stored snapshot is kept", async () => {
+    const fetch = fakeFetch({
+      [readingUrl]: { status: 202, body: "" },
+      [yearUrl]: { body: fixture("goodreads-year-2026.html") },
+    });
+    await expect(goodreads.fetch({ fetch, env: {}, previous: snapshot(), now: NOW })).rejects.toThrow("no widget_code");
+  });
+
   it("throws when a page fails, so the stored snapshot is kept", async () => {
-    const fetch = fakeFetch({ [profileUrl]: { body: fixture("goodreads-profile.html") } });
+    const fetch = fakeFetch({ [readingUrl]: { body: fixture("goodreads-widget-currently-reading.js") } });
     await expect(goodreads.fetch({ fetch, env: {}, previous: snapshot(), now: NOW })).rejects.toThrow("404");
   });
 
   it("throws when nothing has been read, rather than store an empty shelf", async () => {
     const fetch = fakeFetch({
-      [profileUrl]: { body: fixture("goodreads-profile.html") },
+      [readingUrl]: { body: fixture("goodreads-widget-currently-reading.js") },
       [yearUrl]: { body: "<html><head><title>Onur’s Year in Books</title></head></html>" },
     });
     await expect(goodreads.fetch({ fetch, env: {}, previous: null, now: NOW })).rejects.toThrow(
@@ -338,7 +342,7 @@ describe("goodreads.fetch", () => {
 
   it("ignores a stored payload that doesn't validate", async () => {
     const fetch = fakeFetch({
-      [profileUrl]: { body: fixture("goodreads-profile.html") },
+      [readingUrl]: { body: fixture("goodreads-widget-currently-reading.js") },
       [yearUrl]: { body: fixture("goodreads-year-2026.html") },
     });
     const books = await goodreads.fetch({ fetch, env: {}, previous: { nope: true }, now: NOW });

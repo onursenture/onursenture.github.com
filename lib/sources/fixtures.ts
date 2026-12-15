@@ -2,7 +2,7 @@ import "server-only";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseGithub } from "./github";
-import { booksSchema, mergeBooks, parseProfile, parseShelfWidget, parseYearInBooks } from "./goodreads";
+import { booksSchema, mergeBooks, parseReadingWidget, parseShelfWidget, parseYearInBooks } from "./goodreads";
 import { parseInstapaper } from "./instapaper";
 import { parseLetterboxd } from "./letterboxd";
 import { parseActivity } from "./theatre";
@@ -28,7 +28,7 @@ const loaders: { [K in SourceId]: () => Promise<SourceData<K>> } = {
   letterboxd: async () => parseLetterboxd(await readFixture("letterboxd.xml")),
   goodreads: async () =>
     mergeBooks({
-      profile: parseProfile(await readFixture("goodreads-profile.html")),
+      reading: parseReadingWidget(await readFixture("goodreads-widget-currently-reading.js")),
       yearBooks: parseYearInBooks(await readFixture("goodreads-year-2026.html")),
       fullTitles: parseShelfWidget(await readFixture("goodreads-widget-read.js")),
       previous: booksSchema.parse(JSON.parse(await readFixture("goodreads-snapshot.json"))),

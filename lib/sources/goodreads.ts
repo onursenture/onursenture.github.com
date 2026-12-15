@@ -5,12 +5,13 @@ import type { SourceDefinition } from "./types";
 
 // Goodreads retired its public shelf RSS feeds on 2026-10-28: every
 // /review/list_rss/ URL now returns 404, and the shelf pages ask for a sign
-// in. Two signed-out pages are still public and are read instead:
-//   - the profile, which shows up to three currently-reading books (with
-//     their review links and dates) and every shelf's size;
+// in. On 2026-12-14 the profile went behind an AWS WAF bot challenge (an empty
+// 202 to any script). What is still public, signed out:
+//   - each shelf's embeddable widget: the currently-reading one lists the
+//     whole shelf (title, author, cover, review link; no dates), the read one
+//     is read only for full titles;
 //   - Year in Books, which lists each book read in a year (title, author,
-//     cover, book link) but no read dates, and only short titles;
-//   - the read shelf's embeddable widget, read only for full titles.
+//     cover, book link) but no read dates, and only short titles.
 // None lists the whole read shelf, so the read list grows from the stored
 // snapshot: books already synced keep their RSS-era fields, and each book
 // newly seen in Year in Books is added to them.
@@ -18,8 +19,8 @@ import type { SourceDefinition } from "./types";
 // The numeric user ID; this is goodreads.com/onur.
 const DEFAULT_USER_ID = "8143905";
 const CURRENTLY_READING_LIMIT = 10;
-// Turkey has been on UTC+3 all year since 2016. The profile prints its dates
-// in Onur's Goodreads time zone (Istanbul), and Year in Books is per year.
+// Turkey has been on UTC+3 all year since 2016. Year in Books is per year, in
+// Onur's Goodreads time zone (Istanbul).
 const ISTANBUL_OFFSET_MS = 3 * 60 * 60 * 1000;
 
 export const bookSchema = z.object({
@@ -44,10 +45,6 @@ export const booksSchema = z.object({
 });
 export type Book = z.infer<typeof bookSchema>;
 export type Books = z.infer<typeof booksSchema>;
-
-function profileUrl(userId: string): string {
-  return `https://www.goodreads.com/user/show/${userId}`;
-}
 
 function yearInBooksUrl(userId: string, year: number): string {
   return `https://www.goodreads.com/user/year_in_books/${year}/${userId}`;
@@ -84,60 +81,6 @@ export function bookKey(book: Pick<Book, "title" | "author" | "cover" | "link">)
   return `title:${title}|${book.author.trim().toLowerCase()}`;
 }
 
-// "Aug 14, 2026 06:07AM", Istanbul time, to ISO; "" if it doesn't parse.
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-export function profileDate(text: string): string {
-  const match = text.trim().match(/^([A-Z][a-z]{2}) (\d{1,2}), (\d{4}) (\d{1,2}):(\d{2})(AM|PM)$/);
-  if (!match) return "";
-  const [, mon, day, year, hour, minute, half] = match;
-  const month = MONTHS.indexOf(mon);
-  if (month < 0) return "";
-  const hours = (Number(hour) % 12) + (half === "PM" ? 12 : 0);
-  const utc = Date.UTC(Number(year), month, Number(day), hours, Number(minute)) - ISTANBUL_OFFSET_MS;
-  return new Date(utc).toISOString();
-}
-
-export interface ProfileShelf {
-  // The books the profile shows (at most three).
-  visible: Book[];
-  // The shelf's real size, from its "currently-reading (N)" link.
-  count: number;
-}
-
-export function parseProfile(html: string): ProfileShelf {
-  const $ = cheerio.load(html);
-  let count: number | undefined;
-  $('a[href*="shelf=currently-reading"]').each((_, a) => {
-    const n = $(a).text().match(/currently-reading\W*\((\d+)\)/)?.[1];
-    if (n !== undefined && count === undefined) count = Number(n);
-  });
-  // No shelf count means the markup changed (or a sign-in page came back):
-  // throw rather than store an empty shelf.
-  if (count === undefined) throw new Error("goodreads profile has no currently-reading shelf count");
-
-  const visible = $("#currentlyReadingReviews .Updates")
-    .map((_, el): Book => {
-      const item = $(el);
-      const cover = item.find(".firstcol img").attr("src") ?? "";
-      const reviewLink = item.find('a[href*="/review/show/"]').first();
-      const addedAt = profileDate(reviewLink.text());
-      return {
-        title: item.find("a.bookTitle").first().text().trim(),
-        author: item.find("a.authorName").first().text().trim(),
-        cover: cover ? httpUrl(upgradeCover(cover)) : "",
-        numRating: 0,
-        review: "",
-        link: absolute(reviewLink.attr("href") ?? item.find("a.bookTitle").attr("href")),
-        date: addedAt,
-        readAt: "",
-        addedAt,
-      };
-    })
-    .get()
-    .filter((book) => book.title);
-  return { visible, count };
-}
-
 export interface YearBook {
   title: string;
   author: string;
@@ -170,29 +113,33 @@ export function parseYearInBooks(html: string): YearBook[] {
   return [...books.values()];
 }
 
-// Year in Books (its cover alt text, which is all it has) names a book by its
-// short title, without the subtitle: "Valve", not "Valve: Handbook for New
-// Employees". The read shelf's embeddable widget is public and has the full
-// title of the last 100 books read, keyed like every other book.
-function shelfWidgetUrl(userId: string, now: Date): string {
-  // Goodreads caches the widget by widget_id (a reused id once returned the
-  // wrong shelf), so each run asks with its own.
+// A shelf's embeddable widget, a public script. Goodreads caches the widget
+// by widget_id (a reused id once returned the wrong shelf), so each run asks
+// each shelf with its own.
+function shelfWidgetUrl(userId: string, shelf: string, numBooks: number, sort: string, now: Date): string {
   const params = new URLSearchParams({
-    shelf: "read",
-    num_books: "100",
-    sort: "date_read",
+    shelf,
+    num_books: String(numBooks),
+    sort,
     order: "d",
-    widget_id: `sync${now.getTime()}`,
+    widget_id: `sync-${shelf}-${now.getTime()}`,
   });
   return `https://www.goodreads.com/review/custom_widget/${userId}.x?${params}`;
 }
 
-// The widget is a script that assigns its HTML to a single-quoted string;
-// returns full titles by book key.
-export function parseShelfWidget(js: string): Map<string, string> {
+// The widget is a script that assigns its HTML to a single-quoted string.
+function widgetHtml(js: string): cheerio.CheerioAPI {
   const literal = js.match(/widget_code\s*=\s*'((?:[^'\\]|\\.)*)'/)?.[1];
   if (literal === undefined) throw new Error("goodreads shelf widget has no widget_code");
-  const $ = cheerio.load(literal.replace(/\\(.)/g, (_, c: string) => (c === "n" ? "\n" : c)));
+  return cheerio.load(literal.replace(/\\(.)/g, (_, c: string) => (c === "n" ? "\n" : c)));
+}
+
+// Year in Books (its cover alt text, which is all it has) names a book by its
+// short title, without the subtitle: "Valve", not "Valve: Handbook for New
+// Employees". The read shelf's widget has the full title of the last 100
+// books read; returns them by book key.
+export function parseShelfWidget(js: string): Map<string, string> {
+  const $ = widgetHtml(js);
   const titles = new Map<string, string>();
   $('img[src*="/books/"]').each((_, img) => {
     const title = ($(img).attr("alt") ?? "").trim();
@@ -200,6 +147,36 @@ export function parseShelfWidget(js: string): Map<string, string> {
     if (title && key.startsWith("id:")) titles.set(key, title);
   });
   return titles;
+}
+
+// Every book on the currently-reading shelf, from its widget, most recently
+// added first. The widget has no dates: mergeBooks keeps a stored book's and
+// dates a new one to the sync that first saw it. An empty shelf is a valid
+// widget with no books.
+export function parseReadingWidget(js: string): Book[] {
+  const $ = widgetHtml(js);
+  return $('[class^="gr_custom_each_container"]')
+    .map((_, el): Book => {
+      const item = $(el);
+      const img = item.find("img").first();
+      const src = img.attr("src") ?? "";
+      const titleLink = item.find('[class^="gr_custom_title"] a').first();
+      const review = absolute(titleLink.attr("href") ?? item.find('a[href*="/review/show/"]').attr("href"));
+      return {
+        title: (titleLink.text() || img.attr("alt") || "").trim(),
+        author: item.find('[class^="gr_custom_author"] a').first().text().trim(),
+        // Books without a cover get Goodreads' "nophoto" placeholder.
+        cover: src.includes("/books/") ? httpUrl(upgradeCover(src)) : "",
+        numRating: 0,
+        review: "",
+        link: review.split("?")[0],
+        date: "",
+        readAt: "",
+        addedAt: "",
+      };
+    })
+    .get()
+    .filter((book) => book.title);
 }
 
 // The full title for a short one, only when it begins with the short title:
@@ -218,7 +195,8 @@ function newestFirst(books: Book[]): Book[] {
 }
 
 export interface MergeInput {
-  profile: ProfileShelf;
+  // The whole currently-reading shelf, from its widget.
+  reading: Book[];
   // Every Year in Books page fetched this run (this year, and last year in
   // January).
   yearBooks: YearBook[];
@@ -229,7 +207,7 @@ export interface MergeInput {
 }
 
 // Pure: the new snapshot from this run's pages and the stored one.
-export function mergeBooks({ profile, yearBooks, fullTitles = new Map(), previous, now }: MergeInput): Books {
+export function mergeBooks({ reading, yearBooks, fullTitles = new Map(), previous, now }: MergeInput): Books {
   const nowIso = now.toISOString();
   const previousReading = previous?.currentlyReading ?? [];
   const previousRead = previous?.read ?? [];
@@ -266,20 +244,13 @@ export function mergeBooks({ profile, yearBooks, fullTitles = new Map(), previou
     });
   }
 
-  // Currently reading: the books the profile shows, keeping the stored record
-  // of each one it already had. The profile shows at most three; the rest of
-  // the shelf (its count says how many) is filled from the stored shelf,
-  // newest first, skipping books that have since been read.
-  const shown = profile.visible.map(
-    (book) => readingByKey.get(bookKey(book)) ?? { ...book, date: book.date || nowIso, addedAt: book.addedAt || nowIso },
-  );
-  const shownKeys = new Set(shown.map(bookKey));
-  const hidden = newestFirst(previousReading).filter((book) => {
-    const key = bookKey(book);
-    return !shownKeys.has(key) && !readKeys.has(key);
-  });
-  const missing = Math.max(0, profile.count - shown.length);
-  const currentlyReading = newestFirst([...shown, ...hidden.slice(0, missing)]).slice(0, CURRENTLY_READING_LIMIT);
+  // Currently reading: the shelf as the widget lists it, keeping the stored
+  // record of each book it already had; a new one is dated to this sync.
+  const currentlyReading = newestFirst(
+    reading.map(
+      (book) => readingByKey.get(bookKey(book)) ?? { ...book, date: book.date || nowIso, addedAt: book.addedAt || nowIso },
+    ),
+  ).slice(0, CURRENTLY_READING_LIMIT);
 
   return { currentlyReading, read: newestFirst(read) };
 }
@@ -299,20 +270,20 @@ export const goodreads: SourceDefinition<Books, "goodreads"> = {
   schema: booksSchema,
   fetch: async ({ fetch, env, previous, now = new Date() }) => {
     const userId = env.GOODREADS_USER_ID || DEFAULT_USER_ID;
-    // Titles are a nicety: a failed widget leaves Year in Books' short ones
-    // rather than failing the sync.
-    const titles = fetchText(fetch, shelfWidgetUrl(userId, now))
+    // Titles are a nicety: a failed read widget leaves Year in Books' short
+    // ones rather than failing the sync.
+    const titles = fetchText(fetch, shelfWidgetUrl(userId, "read", 100, "date_read", now))
       .then(parseShelfWidget)
       .catch(() => new Map<string, string>());
     // Goodreads sometimes leaves a request unanswered; one retry turns most
-    // of those into a normal sync. The widget isn't retried: it's optional.
-    const [profileHtml, ...yearPages] = await Promise.all([
-      fetchTextRetrying(fetch, profileUrl(userId)),
+    // of those into a normal sync. The read widget isn't retried: it's optional.
+    const [readingJs, ...yearPages] = await Promise.all([
+      fetchTextRetrying(fetch, shelfWidgetUrl(userId, "currently-reading", 50, "date_added", now)),
       ...yearsToFetch(now).map((year) => fetchTextRetrying(fetch, yearInBooksUrl(userId, year))),
     ]);
     const stored = booksSchema.safeParse(previous);
     const books = mergeBooks({
-      profile: parseProfile(profileHtml),
+      reading: parseReadingWidget(readingJs),
       yearBooks: yearPages.flatMap(parseYearInBooks),
       fullTitles: await titles,
       previous: stored.success ? stored.data : null,

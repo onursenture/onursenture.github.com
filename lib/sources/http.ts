@@ -23,8 +23,19 @@ function mergeHeaders(...inits: (HeadersInit | undefined)[]): Headers {
   return headers;
 }
 
-// Fetch a URL and return its body as text, throwing on non-2xx so callers
-// never parse an error page as data.
+// A bot challenge instead of the page: AWS WAF answers a script with an empty
+// 202 and an x-amzn-waf-action header (Goodreads' profile, from 2026-12-14).
+// It is an answer, so fetchTextRetrying doesn't retry it.
+export class ChallengeError extends HttpError {
+  constructor(url: string, status: number, action: string) {
+    super(url, status);
+    this.name = "ChallengeError";
+    this.message = `${url} answered with a bot challenge (${action})`;
+  }
+}
+
+// Fetch a URL and return its body as text, throwing on non-2xx and on a bot
+// challenge so callers never parse an error page as data.
 export async function fetchText(
   fetchImpl: typeof globalThis.fetch,
   url: string,
@@ -35,6 +46,8 @@ export async function fetchText(
     ...init,
     headers: mergeHeaders({ "User-Agent": USER_AGENT }, init.headers),
   });
+  const challenge = response.headers.get("x-amzn-waf-action");
+  if (challenge) throw new ChallengeError(url, response.status, challenge);
   if (!response.ok) throw new HttpError(url, response.status);
   return response.text();
 }
