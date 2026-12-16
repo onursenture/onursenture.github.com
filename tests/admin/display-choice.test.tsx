@@ -28,11 +28,11 @@ function render(node: React.ReactNode) {
 const tall = { url: "blob:tall", width: 640, height: 960, kind: "image" as const };
 
 describe("DisplayChoice", () => {
-  it("offers Frame and Natural for an off-ratio image, Frame checked, with its size and the warning", () => {
+  it("offers Frame, Natural and Crop for a tall image, Frame checked, with its size and the warning", () => {
     const host = render(<DisplayChoice preview={tall} value="frame" onChange={() => {}} />);
     const radios = [...host.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
-    expect(radios.map((radio) => radio.getAttribute("aria-label") ?? host.querySelector(`#${radio.getAttribute("aria-labelledby")}`)?.textContent)).toEqual(["Frame", "Natural"]);
-    expect(radios.map((radio) => radio.checked)).toEqual([true, false]);
+    expect(radios.map((radio) => radio.getAttribute("aria-label") ?? host.querySelector(`#${radio.getAttribute("aria-labelledby")}`)?.textContent)).toEqual(["Frame", "Natural", "Crop"]);
+    expect(radios.map((radio) => radio.checked)).toEqual([true, false, false]);
     expect(host.textContent).toContain("640×960 · 2:3");
     expect(host.textContent).toContain("Under 1280px wide: it shows at its own size, never enlarged.");
     expect(host.querySelector("fieldset legend")).not.toBeNull();
@@ -43,6 +43,14 @@ describe("DisplayChoice", () => {
     const host = render(<DisplayChoice preview={tall} value="frame" onChange={onChange} />);
     act(() => host.querySelectorAll<HTMLInputElement>('input[type="radio"]')[1].click());
     expect(onChange).toHaveBeenCalledWith("natural");
+    act(() => host.querySelectorAll<HTMLInputElement>('input[type="radio"]')[2].click());
+    expect(onChange).toHaveBeenLastCalledWith("crop");
+  });
+
+  it("has no Crop for media wider than 16:10, and reads a stale crop as Frame", () => {
+    const host = render(<DisplayChoice preview={{ ...tall, width: 2400, height: 1000 }} value="crop" onChange={() => {}} />);
+    const radios = [...host.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
+    expect(radios.map((radio) => radio.checked)).toEqual([true, false]);
   });
 
   it("draws a clip as a muted looping video", () => {
@@ -82,6 +90,8 @@ describe("ImageCard display choice", () => {
     expect(draft.image).toBe("media/work/x/one-ffff0000");
     expect(draft.display).toBe("natural");
     expect(radios()[1].checked).toBe(true);
+    act(() => radios()[2].click());
+    expect(draft.display).toBe("crop");
     act(() => radios()[0].click());
     expect("display" in draft).toBe(false);
   });

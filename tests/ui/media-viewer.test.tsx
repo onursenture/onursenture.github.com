@@ -36,6 +36,24 @@ describe("MediaViewer", () => {
     expect(markup).toContain('aria-label="Close viewer"');
   });
 
+  it("scrolls a Crop image at a readable width, and fits every other figure", () => {
+    const image = { key: "work/x/a", width: 1440, height: 2745, widths: [640, 1440] };
+    const show = (item: ImageView) => renderToStaticMarkup(<MediaViewer title="X" items={[item]} current="a" onSelect={noop} onClose={noop} />);
+    const cropped = show({ ...base, image, display: "crop" });
+    expect(cropped).toMatch(/<div[^>]*data-scroll-stage[^>]*>/);
+    expect(cropped).toContain('role="region"');
+    expect(cropped).toContain('aria-label="FIG. 01, full image"');
+    expect(cropped).toContain('tabindex="0"');
+    expect(cropped).not.toContain("max-h-[62dvh]");
+    for (const item of [{ ...base, image }, { ...base, image, display: "natural" as const }, { ...base, image: { ...image, height: 900 } }]) {
+      expect(show(item)).not.toContain("data-scroll-stage");
+      expect(show(item)).toContain("max-h-[62dvh]");
+    }
+    // A clip plays whole instead of scrolling.
+    const video = { url: "https://blob.example/c.mp4", width: 1440, height: 2745, durationMs: 3000, bytes: 10 };
+    expect(show({ ...base, image: { ...image, video }, display: "crop" })).not.toContain("data-scroll-stage");
+  });
+
   it("credits the designer, and has no Figma link or embed", () => {
     const markup = html("b");
     expect(markup).toContain("Design: ");

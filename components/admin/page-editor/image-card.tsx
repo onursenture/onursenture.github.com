@@ -59,7 +59,7 @@ export function ImageCard({
   takenIds: string[];
   issues: Issue[];
   uploadSlot?: ReactNode;
-  // The file picked this session; drawn in the Frame/Natural cards at once.
+  // The file picked this session; drawn in the display cards at once.
   preview?: MediaPreview;
   // The image went back to the placeholder: the picked file no longer applies.
   onPreviewDiscard?: () => void;
@@ -94,11 +94,11 @@ export function ImageCard({
           {shown ? (
             <DisplayChoice
               preview={shown}
-              value={image.display === "natural" ? "natural" : "frame"}
+              value={image.display ?? "frame"}
               onChange={(choice) => {
                 const next = { ...image };
-                if (choice === "natural") next.display = "natural";
-                else delete next.display;
+                if (choice === "frame") delete next.display;
+                else next.display = choice;
                 onChange(next);
               }}
             />

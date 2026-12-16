@@ -177,14 +177,14 @@ describe("image card previews in a block", () => {
     act(() => host.querySelector<HTMLButtonElement>("[data-pick]")!.click());
     // Open the image card.
     act(() => host.querySelector<HTMLButtonElement>("[data-image] button[aria-expanded]")!.click());
-    expect(host.querySelectorAll('input[type="radio"][name$="-display"]').length).toBe(2);
+    expect(host.querySelectorAll('input[type="radio"][name$="-display"]').length).toBe(3);
     const caption = [...host.querySelectorAll<HTMLInputElement>("[data-image] input[type=text], [data-image] input:not([type])")].find((input) => input.closest("label")?.textContent?.startsWith("Caption"))!;
     act(() => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(caption, "Checkout flow");
       caption.dispatchEvent(new Event("input", { bubbles: true }));
     });
     expect(host.querySelector("[data-image]")?.getAttribute("data-image")).toBe("checkout-flow");
-    expect(host.querySelectorAll('input[type="radio"][name$="-display"]').length).toBe(2);
+    expect(host.querySelectorAll('input[type="radio"][name$="-display"]').length).toBe(3);
     expect(revoked).toEqual([]);
     act(() => [...host.querySelectorAll("button")].find((b) => b.textContent === "Use the placeholder")!.click());
     expect(revoked).toEqual(["blob:picked"]);

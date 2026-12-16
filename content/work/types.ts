@@ -35,8 +35,10 @@ export interface WorkImage {
   image?: string;
   pin?: Pin;
   // How media of any ratio other than 16:10 is drawn. Unset: Frame (contained
-  // and inset on the 16:10 slot). "natural": its own ratio. Ignored for 16:10.
-  display?: "natural";
+  // and inset on the 16:10 slot). "natural": its own ratio. "crop": fills the slot
+  // from the top, the rest cut off, and the viewer scrolls the whole image (only
+  // for media taller than 16:10; wider media falls back to Frame). Ignored for 16:10.
+  display?: "natural" | "crop";
 }
 
 export type Block =

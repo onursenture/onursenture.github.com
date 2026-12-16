@@ -21,7 +21,7 @@ export function isHeic(file: { name: string; type: string }): boolean {
 
 // Product pages (spec 2026-11-18): stills and clips take any ratio from 1:3 to
 // 3:1, at least 320px wide. Under 1280px wide only warns; 16:10 media fill the
-// slot, anything else gets a Frame or Natural choice in the admin.
+// slot, anything else gets a Frame, Natural or (when taller) Crop choice in the admin.
 export const WORK_MIN_WIDTH = 320;
 export const WORK_SHARP_WIDTH = 1280;
 const WORK_MAX_RATIO = 3;
@@ -39,6 +39,12 @@ export function workSizeWarning(width: number): string | null {
 
 export function isSixteenTen(width: number, height: number): boolean {
   return Math.abs(width / height - RATIO) / RATIO <= TOLERANCE;
+}
+
+// Crop keeps the top of the media, so it only makes sense for a shape taller
+// than the slot (a full-page screenshot).
+export function isTallerThanSlot(width: number, height: number): boolean {
+  return !isSixteenTen(width, height) && width / height < RATIO;
 }
 
 const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));

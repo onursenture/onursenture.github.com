@@ -158,14 +158,14 @@ export default async function SystemPage() {
             </div>
           ) : null}
         </Specimen>
-        <Specimen name="MediaFigure: Frame and Natural">
+        <Specimen name="MediaFigure: Frame, Natural and Crop">
           {pin?.image.image ? (
-            <div className="grid w-full max-w-2xl items-start gap-4 sm:grid-cols-2">
-              {(["frame", "natural"] as const).map((mode) => (
+            <div className="grid w-full max-w-2xl items-start gap-4 sm:grid-cols-3">
+              {(["frame", "natural", "crop"] as const).map((mode) => (
                 <MediaFigure
                   key={mode}
                   // A 2:3 stand-in (640×960) built from the pin's picture, so it is stretched; only the drawing matters here.
-                  media={{ ...pin.image, display: mode === "natural" ? "natural" : undefined, image: { ...pin.image.image!, width: 640, height: 960, video: undefined } }}
+                  media={{ ...pin.image, display: mode === "frame" ? undefined : mode, image: { ...pin.image.image!, width: 640, height: 960, video: undefined } }}
                   sizes="320px"
                 />
               ))}
