@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { letterboxd } from "@/lib/sources/letterboxd";
 import { sources } from "@/lib/sources/registry";
-import { SOURCE_IDS, type SourceRegistry } from "@/lib/sources/types";
+import { type AnySourceDefinition, SOURCE_IDS, type SourceRegistry } from "@/lib/sources/types";
 
 describe("registry", () => {
   it("has one definition per source id, filed under its own id", () => {
@@ -9,6 +9,12 @@ describe("registry", () => {
     for (const [key, definition] of Object.entries(sources)) {
       expect(definition.id).toBe(key);
     }
+  });
+
+  // tiyatrolar.com.tr has answered scripts with a Cloudflare challenge since
+  // 2026-12-14. Every other source must keep syncing.
+  it("pauses only theatre", () => {
+    expect(Object.values(sources).filter((s: AnySourceDefinition) => s.paused).map((s) => s.id)).toEqual(["theatre"]);
   });
 
   it("rejects a definition filed under another source's key at compile time", () => {

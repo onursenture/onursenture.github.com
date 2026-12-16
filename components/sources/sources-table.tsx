@@ -6,13 +6,15 @@ import { type GlyphStatus, StatusGlyph } from "@/components/ui/status-glyph";
 import { useNow } from "@/components/ui/use-now";
 import { HEALTH_LABELS, type Health, type SourceStatus, sourceHealth } from "@/lib/sources/health";
 
-const GLYPHS: Record<Health, GlyphStatus> = { ok: "ok", late: "late", never: "empty" };
+const GLYPHS: Record<Health | "paused", GlyphStatus> = { ok: "ok", late: "late", never: "empty", paused: "empty" };
+const LABELS: Record<Health | "paused", string> = { ...HEALTH_LABELS, paused: "paused" };
 
 // One row per external source: health glyph and name, status, last sync.
 export function SourcesTable({ statuses }: { statuses: SourceStatus[] }) {
   // Health depends on the current time, so it is computed on the client.
   const now = useNow();
-  const healthOf = (status: SourceStatus) => sourceHealth(status.lastSuccessAt, status.intervalMinutes, now);
+  const healthOf = (status: SourceStatus) =>
+    status.paused ? "paused" : sourceHealth(status.lastSuccessAt, status.intervalMinutes, now);
   return (
     <DataTable
       caption="Source sync status"
@@ -32,7 +34,7 @@ export function SourcesTable({ statuses }: { statuses: SourceStatus[] }) {
           header: "Status",
           cell: (status) => {
             const health = healthOf(status);
-            return <span data-health={health}>{HEALTH_LABELS[health]}</span>;
+            return <span data-health={health}>{LABELS[health]}</span>;
           },
           mono: true,
         },

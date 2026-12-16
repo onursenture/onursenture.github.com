@@ -23,15 +23,24 @@ function mergeHeaders(...inits: (HeadersInit | undefined)[]): Headers {
   return headers;
 }
 
+const CHALLENGE_TEXT = "answered with a bot challenge";
+
 // A bot challenge instead of the page: AWS WAF answers a script with an empty
-// 202 and an x-amzn-waf-action header (Goodreads' profile, from 2026-12-14).
-// It is an answer, so fetchTextRetrying doesn't retry it.
+// 202 and an x-amzn-waf-action header (Goodreads' profile, from 2026-12-14),
+// Cloudflare with a 403 and a cf-mitigated header (tiyatrolar.com.tr, same
+// day). It is an answer, so fetchTextRetrying doesn't retry it.
 export class ChallengeError extends HttpError {
   constructor(url: string, status: number, action: string) {
     super(url, status);
     this.name = "ChallengeError";
-    this.message = `${url} answered with a bot challenge (${action})`;
+    this.message = `${url} ${CHALLENGE_TEXT} (${action})`;
   }
+}
+
+// Whether a stored sync error (the snapshot keeps only its message) was a
+// ChallengeError.
+export function isChallengeMessage(message: string): boolean {
+  return message.includes(CHALLENGE_TEXT);
 }
 
 // Fetch a URL and return its body as text, throwing on non-2xx and on a bot
@@ -46,7 +55,7 @@ export async function fetchText(
     ...init,
     headers: mergeHeaders({ "User-Agent": USER_AGENT }, init.headers),
   });
-  const challenge = response.headers.get("x-amzn-waf-action");
+  const challenge = response.headers.get("x-amzn-waf-action") ?? response.headers.get("cf-mitigated");
   if (challenge) throw new ChallengeError(url, response.status, challenge);
   if (!response.ok) throw new HttpError(url, response.status);
   return response.text();

@@ -43,7 +43,17 @@ export function SourcesPanel({ rows }: { rows: SourceRow[] | null }) {
           <li key={row.id} className="grid grid-cols-[120px_1fr_auto] gap-x-4 border-t border-line py-1.5">
             <span className="text-fg">{row.label}</span>
             <span className="truncate text-fg-muted">
-              {row.lastError ? (
+              {row.paused ? (
+                <>
+                  <StatusGlyph status="empty" /> paused
+                  {row.lastSuccessAt ? (
+                    <>
+                      {" · last synced "}
+                      <RelativeTime iso={row.lastSuccessAt} />
+                    </>
+                  ) : null}
+                </>
+              ) : row.lastError ? (
                 <span className="text-danger" title={row.lastError}>
                   <StatusGlyph status="error" /> {row.lastError}
                 </span>

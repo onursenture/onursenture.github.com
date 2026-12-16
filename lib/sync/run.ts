@@ -6,6 +6,7 @@ import type {
   SourceId,
 } from "../sources/types";
 import { sourceHealth } from "../sources/health";
+import { isChallengeMessage } from "../sources/http";
 import type { Snapshot, SnapshotStore } from "./store";
 
 // Cron fires on the hour but GitHub Actions can start a few minutes late or
@@ -17,6 +18,10 @@ const SLACK_MINUTES = 5;
 // before it turns late (2× its interval): theatre timed out on Nov 18 and
 // again 32 h later on Nov 19, and that second miss failed the run.
 const RETRY_MINUTES = 60;
+
+// A bot challenge is the site turning scripts away, not a blip: ask again
+// only once a day, however short the source's interval is.
+const CHALLENGE_RETRY_MINUTES = 24 * 60;
 
 // A due source isn't started with less than this left before the deadline:
 // it stays due and runs on the next call.
@@ -30,9 +35,17 @@ export type SyncResult =
   | { source: SourceId; status: "ok"; itemCount: number; archive?: ArchiveOutcome }
   // `stale`: the source has no successful sync within 2× its interval either
   // (the public "late" state), so the failure is no longer a one-off blip.
-  | { source: SourceId; status: "error"; error: string; stale: boolean }
+  // `alert`: this is the first failure to find the source late, so it is the
+  // one worth an email. Later failures of the same outage aren't.
+  | { source: SourceId; status: "error"; error: string; stale: boolean; alert: boolean }
   // `reason: "deadline"`: due, but the run's time budget ran out first.
-  | { source: SourceId; status: "skipped"; reason?: "deadline" };
+  // `reason: "paused"`: the definition is paused, so it was never tried.
+  | { source: SourceId; status: "skipped"; reason?: "deadline" | "paused" };
+
+function retryMinutes(intervalMinutes: number, lastError: string): number {
+  if (isChallengeMessage(lastError)) return CHALLENGE_RETRY_MINUTES;
+  return Math.min(intervalMinutes, RETRY_MINUTES);
+}
 
 export function isDue(
   definition: Pick<AnySourceDefinition, "intervalMinutes">,
@@ -45,7 +58,7 @@ export function isDue(
   const waitMinutes =
     snapshot.lastError === null
       ? definition.intervalMinutes
-      : Math.min(definition.intervalMinutes, RETRY_MINUTES);
+      : retryMinutes(definition.intervalMinutes, snapshot.lastError);
   return elapsedMinutes >= waitMinutes - SLACK_MINUTES;
 }
 
@@ -105,8 +118,12 @@ export async function syncSource<T>(
     const error = e instanceof Error ? e.message : String(e);
     await store.recordFailure(definition.id, error, now);
     const lastSuccessAt = previous?.lastSuccessAt?.toISOString() ?? null;
-    const stale = sourceHealth(lastSuccessAt, definition.intervalMinutes, now.getTime()) !== "ok";
-    return { source: definition.id, status: "error", error, stale };
+    const lateAt = (at: Date) => sourceHealth(lastSuccessAt, definition.intervalMinutes, at.getTime()) !== "ok";
+    const stale = lateAt(now);
+    // Already late at the previous attempt: that one (or one before it) was
+    // the alert. No successful sync can lie between the two attempts.
+    const alerted = previous?.lastAttemptAt ? lateAt(previous.lastAttemptAt) : false;
+    return { source: definition.id, status: "error", error, stale, alert: stale && !alerted };
   }
 }
 
@@ -129,6 +146,10 @@ export async function syncAll(
     options.onResult?.(result);
   };
   for (const definition of definitions) {
+    if (definition.paused) {
+      report({ source: definition.id, status: "skipped", reason: "paused" });
+      continue;
+    }
     const snapshot = await store.get(definition.id);
     if (!options.force && !isDue(definition, snapshot, now)) {
       report({ source: definition.id, status: "skipped" });

@@ -64,6 +64,10 @@ export interface SourceDefinition<T, I extends SourceId = SourceId> {
   id: I;
   // How often the scheduled sync should refresh this source.
   intervalMinutes: number;
+  // Set when the upstream can't be synced for now: syncAll (the hourly run and
+  // the admin's Sync now) never fetches it and it never counts as late. Pages
+  // keep its stored data. POST /api/sync/<id>/ still runs it, to test it.
+  paused?: boolean;
   // Returned to pages when no snapshot exists yet.
   empty: T;
   // Validates both fresh fetches and snapshots read back from the database.
