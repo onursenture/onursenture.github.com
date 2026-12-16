@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { MemoryEnrichmentStore, MemoryLifeLogStore } from "@/lib/life-log/memory-store";
+import { ChallengeError } from "@/lib/sources/http";
 import type { ArchiveArgs, SourceDefinition, SourceId } from "@/lib/sources/types";
 import { MemorySnapshotStore } from "@/lib/sync/memory-store";
 import { isDue, syncAll, syncSource } from "@/lib/sync/run";
@@ -46,6 +47,48 @@ describe("syncSource", () => {
     expect(await syncSource(failing, new MemorySnapshotStore(), ctx, t0, null, FAR)).toMatchObject({ stale: true });
   });
 
+  describe("alert", () => {
+    const failing = source(async () => {
+      throw new Error("down");
+    });
+    const working = source(async () => ["a"]);
+
+    // Syncs at each [minute, definition] in turn; returns the last result.
+    async function run(...steps: [number, SourceDefinition<string[]>][]) {
+      const store = new MemorySnapshotStore();
+      let result;
+      for (const [at, definition] of steps) {
+        result = await syncSource(definition, store, ctx, minutes(at), await store.get("writing"), FAR);
+      }
+      return result;
+    }
+
+    it("is off while the source isn't late yet", async () => {
+      expect(await run([0, working], [60, failing])).toMatchObject({ stale: false, alert: false });
+    });
+
+    it("is on for the first failure that finds the source late", async () => {
+      expect(await run([0, working], [60, failing], [121, failing])).toMatchObject({ stale: true, alert: true });
+    });
+
+    it("is off for every later failure of the same outage", async () => {
+      const outage: [number, SourceDefinition<string[]>][] = [[0, working], [60, failing], [121, failing]];
+      expect(await run(...outage, [181, failing])).toMatchObject({ stale: true, alert: false });
+      expect(await run(...outage, [181, failing], [5000, failing])).toMatchObject({ stale: true, alert: false });
+    });
+
+    it("is on again for a new outage after a recovery", async () => {
+      expect(
+        await run([0, working], [121, failing], [181, working], [241, failing], [302, failing]),
+      ).toMatchObject({ stale: true, alert: true });
+    });
+
+    it("is on once for a source that never synced", async () => {
+      expect(await run([0, failing])).toMatchObject({ alert: true });
+      expect(await run([0, failing], [60, failing])).toMatchObject({ alert: false });
+    });
+  });
+
   it("stores the payload on success", async () => {
     const store = new MemorySnapshotStore();
     const result = await syncSource(source(async () => ["a", "b"]), store, ctx, t0, null, FAR);
@@ -71,7 +114,7 @@ describe("syncSource", () => {
       await store.get("writing"),
       FAR,
     );
-    expect(result).toEqual({ source: "writing", status: "error", error: "upstream down", stale: false });
+    expect(result).toEqual({ source: "writing", status: "error", error: "upstream down", stale: false, alert: false });
     expect(await store.get("writing")).toMatchObject({
       payload: ["a"],
       itemCount: 1,
@@ -133,6 +176,7 @@ describe("syncSource", () => {
       status: "error",
       error: "upstream returned 0 items; kept previous 2",
       stale: false,
+      alert: false,
     });
     expect(await store.get("writing")).toMatchObject({
       payload: ["a", "b"],
@@ -217,6 +261,18 @@ describe("isDue", () => {
     expect(isDue(daily, healthy, minutes(60))).toBe(false);
     expect(isDue(daily, healthy, minutes(24 * 60 - 5))).toBe(true);
   });
+
+  it("tries a source behind a bot challenge once a day, whatever its interval", async () => {
+    const store = new MemorySnapshotStore();
+    const challenged = source(async () => {
+      throw new ChallengeError("https://a.test/x", 403, "challenge");
+    });
+    await syncSource(challenged, store, ctx, t0, null, FAR);
+    const snapshot = await store.get("writing");
+    expect(isDue(challenged, snapshot, minutes(60))).toBe(false);
+    expect(isDue(challenged, snapshot, minutes(24 * 60 - 6))).toBe(false);
+    expect(isDue(challenged, snapshot, minutes(24 * 60 - 5))).toBe(true);
+  });
 });
 
 describe("syncAll", () => {
@@ -232,6 +288,23 @@ describe("syncAll", () => {
     ]);
   });
 
+  it("never fetches a paused source, even when forced", async () => {
+    const store = new MemorySnapshotStore();
+    let calls = 0;
+    const paused = {
+      ...source(async () => {
+        calls++;
+        return ["a"];
+      }),
+      paused: true,
+    };
+    const skipped = [{ source: "writing", status: "skipped", reason: "paused" }];
+    expect(await syncAll([paused], store, ctx, t0, { deadline: FAR })).toEqual(skipped);
+    expect(await syncAll([paused], store, ctx, t0, { force: true, deadline: FAR })).toEqual(skipped);
+    expect(calls).toBe(0);
+    expect(await store.get("writing")).toBeNull();
+  });
+
   it("keeps syncing the other sources when one fails", async () => {
     const store = new MemorySnapshotStore();
     const defs = [
@@ -243,7 +316,7 @@ describe("syncAll", () => {
     ];
     expect(await syncAll(defs, store, ctx, t0, { deadline: FAR })).toEqual([
       { source: "letterboxd", status: "ok", itemCount: 1 },
-      { source: "goodreads", status: "error", error: "goodreads down", stale: true },
+      { source: "goodreads", status: "error", error: "goodreads down", stale: true, alert: true },
       { source: "writing", status: "ok", itemCount: 1 },
     ]);
     expect(await store.get("letterboxd")).toMatchObject({ payload: ["film"], lastError: null });
@@ -264,6 +337,7 @@ describe("syncAll", () => {
         status: "error",
         error: "upstream returned 0 items; kept previous 1",
         stale: false,
+        alert: false,
       },
     ]);
     expect((await store.get("writing"))?.payload).toEqual(["a"]);

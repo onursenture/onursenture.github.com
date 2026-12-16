@@ -1,5 +1,6 @@
 import "server-only";
 import { getDb } from "@/lib/db/client";
+import { getSource } from "@/lib/sources/registry";
 import { SOURCE_IDS, SOURCE_LABELS, type SourceId } from "@/lib/sources/types";
 import { DrizzleSnapshotStore } from "@/lib/sync/drizzle-store";
 
@@ -12,6 +13,7 @@ export interface SourceRow {
   lastError: string | null;
   itemCount: number;
   archiveNote: string | null;
+  paused: boolean;
 }
 
 export async function readSourceRows(): Promise<SourceRow[] | null> {
@@ -29,6 +31,7 @@ export async function readSourceRows(): Promise<SourceRow[] | null> {
           lastError: snapshot?.lastError ?? null,
           itemCount: snapshot?.itemCount ?? 0,
           archiveNote: snapshot?.archiveNote ?? null,
+          paused: getSource(id).paused ?? false,
         };
       }),
     );

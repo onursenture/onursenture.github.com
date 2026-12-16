@@ -163,6 +163,9 @@ export function mergeTheatreHistory(rows: LifeLogRow[]): LifeLogRow[] {
 export const theatre: SourceDefinition<TheatreWatch[], "theatre"> = {
   id: "theatre",
   intervalMinutes: 24 * 60,
+  // Since 2026-12-14 the whole site answers scripts with a Cloudflare
+  // challenge. Delete this line once POST /api/sync/theatre/ answers 200.
+  paused: true,
   empty: [],
   schema: watchesSchema,
   // Newest activity first, stopping at the first page that holds a post the

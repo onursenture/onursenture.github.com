@@ -8,6 +8,8 @@ export interface SourceStatus {
   intervalMinutes: number;
   // ISO timestamp of the last successful sync, null if never synced.
   lastSuccessAt: string | null;
+  // Not synced for now (SourceDefinition.paused): shown instead of its health.
+  paused?: boolean;
 }
 
 // ok: synced within 2× its interval. late: synced, but longer ago. never:

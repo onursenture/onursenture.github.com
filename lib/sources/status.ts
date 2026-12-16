@@ -13,5 +13,6 @@ export async function readSourceStatuses(): Promise<SourceStatus[]> {
     label: SOURCE_LABELS[id],
     intervalMinutes: getSource(id).intervalMinutes,
     lastSuccessAt: views[i].lastSuccessAt,
+    paused: getSource(id).paused ?? false,
   }));
 }

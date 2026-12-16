@@ -33,11 +33,13 @@ test("/system/ renders every primitive, the type scale and the Sources row", asy
     await expect(page.locator(`[data-primitive="${name}"]`)).toBeVisible();
   }
   await expect(page.locator("[data-type]")).toHaveCount(6);
-  // This run has no database, so every source is never synced.
+  // This run has no database, so every source is never synced, except the
+  // paused one (theatre), which says so instead.
   const sources = page.locator("section", { has: page.getByRole("heading", { name: "Sources", exact: true }) });
   await expect(sources).toBeVisible();
   await expect(sources.locator("tbody tr")).toHaveCount(6);
-  await expect(sources.locator('[data-health="never"]')).toHaveCount(6);
+  await expect(sources.locator('[data-health="never"]')).toHaveCount(5);
+  await expect(sources.locator('[data-health="paused"]')).toHaveCount(1);
 });
 
 test("the Life palette block is dark on the light page", async ({ page }) => {

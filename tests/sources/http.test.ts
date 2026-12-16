@@ -38,6 +38,18 @@ describe("fetchText", () => {
     expect(error.message).toBe("https://a.test/x answered with a bot challenge (challenge)");
   });
 
+  it("throws a ChallengeError on a Cloudflare challenge, not a bare 403", async () => {
+    const impl = (async () =>
+      new Response("<title>Just a moment...</title>", {
+        status: 403,
+        headers: { "cf-mitigated": "challenge" },
+      })) as typeof globalThis.fetch;
+    const error = await fetchText(impl, "https://a.test/x").catch((e) => e);
+    expect(error).toBeInstanceOf(ChallengeError);
+    expect(error.status).toBe(403);
+    expect(error.message).toBe("https://a.test/x answered with a bot challenge (challenge)");
+  });
+
   it("fetchJson keeps an explicit Accept and adds the user agent", async () => {
     const { impl, calls } = recordingFetch(200, "{}");
     await fetchJson(impl, "https://a.test/", { headers: { Accept: "text/plain" } });
