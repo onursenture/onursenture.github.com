@@ -201,6 +201,63 @@ test("Nebuu: a 4:3 still is Frame on the wash, a portrait clip Natural with no w
   expect(shapes.filter(Boolean)).toHaveLength(1);
 });
 
+test("Beatografi: a full-page screenshot set to Crop matches a 16:10 neighbour and scrolls in the viewer", async ({ page }) => {
+  test.setTimeout(120_000);
+  await signIn(page, "/admin/work/beatografi/");
+  await page.locator('[data-block="highlights"] button[aria-expanded]').first().click();
+
+  const tall = page.locator('[data-image="marketplace"]');
+  await tall.locator("button[aria-expanded]").click();
+  await tall.getByLabel("Upload image").setInputFiles(".e2e-admin/fixtures/full-page.png");
+  await tall.getByRole("radio", { name: "Crop" }).check({ force: true });
+  await expect(tall.locator('img[src*="/api/media-dev/"]').first()).toBeVisible({ timeout: 30_000 });
+
+  const wide = page.locator('[data-image="beat-page"]');
+  await wide.locator("button[aria-expanded]").click();
+  await wide.getByLabel("Upload image").setInputFiles(".e2e-admin/fixtures/wide.png");
+  await expect(wide.locator('img[src*="/api/media-dev/"]').first()).toBeVisible({ timeout: 30_000 });
+  await publish(page);
+
+  // The two stay the same size at every width.
+  await page.goto("/work/beatografi/");
+  const box = (id: string) => page.locator(`#highlights [data-media="${id}"] img`).evaluate((el) => {
+    const { width, height } = el.getBoundingClientRect();
+    return { width, height };
+  });
+  for (const width of [390, 1440, 2200]) {
+    await page.setViewportSize({ width, height: 900 });
+    const [a, b] = [await box("marketplace"), await box("beat-page")];
+    expect(Math.abs(a.width - b.width)).toBeLessThan(1);
+    expect(Math.abs(a.height - b.height)).toBeLessThan(1);
+  }
+
+  // The viewer shows all of it, wide, inside a stage that scrolls by key and wheel.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.locator("[data-viewer-ready]")).toBeAttached();
+  await page.locator('#highlights [data-media="marketplace"]').click();
+  const stage = page.getByRole("region", { name: "full image" });
+  await expect(stage).toBeVisible();
+  const size = await stage.evaluate((el) => {
+    const img = el.querySelector("img")!.getBoundingClientRect();
+    return { client: el.clientHeight, scroll: el.scrollHeight, width: img.width, ratio: img.height / img.width, bottom: el.getBoundingClientRect().bottom };
+  });
+  expect(size.width).toBeGreaterThan(1200);
+  expect(size.ratio).toBeCloseTo(2745 / 1440, 1);
+  expect(size.scroll).toBeGreaterThan(size.client * 2);
+  expect(size.bottom).toBeLessThan(900);
+  const top = () => stage.evaluate((el) => el.scrollTop);
+  await page.keyboard.press("ArrowDown");
+  await expect.poll(top).toBeGreaterThan(0);
+  await stage.hover();
+  await page.mouse.wheel(0, 5000);
+  await expect.poll(() => stage.evaluate((el) => Math.round(el.scrollHeight - el.clientHeight - el.scrollTop))).toBeLessThanOrEqual(1);
+
+  // ← → still step, and the 16:10 figure fits the stage as before.
+  await page.keyboard.press("ArrowRight");
+  await expect(page).toHaveURL(/fig=beat-page$/);
+  await expect(stage).toHaveCount(0);
+});
+
 // A cancelable beforeunload, as closing the tab sends: true when the page asks.
 const asksBeforeUnload = (page: Page) =>
   page.evaluate(() => {

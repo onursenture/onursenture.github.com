@@ -78,12 +78,12 @@ describe("MediaFigure", () => {
 });
 
 describe("MediaFigure drawings", () => {
-  const still = (width: number, height: number, display?: "natural"): ImageView => ({
+  const still = (width: number, height: number, display?: ImageView["display"]): ImageView => ({
     ...view.images[0],
     display,
     image: { key: "work/primeone/cover", width, height, widths: [640] },
   });
-  const clip = (width: number, height: number, display?: "natural"): ImageView => {
+  const clip = (width: number, height: number, display?: ImageView["display"]): ImageView => {
     const base = still(width, height, display);
     return { ...base, image: { ...base.image!, video: { url: "https://blob.example/c.mp4", width, height, durationMs: 3000, bytes: 10 } } };
   };
@@ -128,6 +128,30 @@ describe("MediaFigure drawings", () => {
     const media = still(640, 960, "natural");
     expect(figureDrawing(media, true)).toBe("frame");
     expect(html(<MediaFigure media={media} sizes="100vw" frame />)).toContain("inset-[7%]");
+  });
+
+  it("draws Crop like a 16:10 image: the slot filled from the top, cell-wide", () => {
+    const media = still(1440, 2745, "crop");
+    expect(figureDrawing(media)).toBe("fill");
+    const markup = html(<MediaFigure media={media} sizes="100vw" />);
+    expect(markup).toContain("aspect-[16/10]");
+    expect(markup).toContain("object-cover object-top");
+    expect(markup).not.toContain("dvh");
+    expect(markup).not.toContain("inset-[7%]");
+    expect(figureDrawing(clip(886, 1920, "crop"))).toBe("fill");
+  });
+
+  it("crops only media taller than 16:10, and never a pin", () => {
+    expect(figureDrawing(still(2400, 1000, "crop"))).toBe("frame");
+    expect(figureDrawing(still(1440, 2745, "crop"), true)).toBe("frame");
+  });
+
+  it("draws the viewer's fit=width at the stage's width, capped at 1440px and its own pixels", () => {
+    const wide = html(<MediaFigure media={still(2880, 5490, "crop")} sizes="100vw" fit="width" />);
+    expect(wide).toContain("max-width:1440px");
+    expect(wide).not.toContain("max-h-[62dvh]");
+    expect(wide).not.toContain("object-cover");
+    expect(html(<MediaFigure media={still(800, 2000, "crop")} sizes="100vw" fit="width" />)).toContain("max-width:800px");
   });
 
   it("keeps the viewer's fit and thumbnail ratio drawings for off-ratio media", () => {

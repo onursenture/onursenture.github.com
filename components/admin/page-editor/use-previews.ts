@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { MediaPreview } from "./display-choice";
 
 // The files picked this session, by image id, drawn in each image's
-// Frame/Natural cards. This owns their object URLs: a replaced or dropped one
+// display cards. This owns their object URLs: a replaced or dropped one
 // is revoked here, the rest when the owner unmounts, and one that arrives
 // after that is revoked at once. An image id follows its caption, so a rename
 // moves the preview along instead of revoking it.

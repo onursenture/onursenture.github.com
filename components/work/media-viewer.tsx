@@ -4,10 +4,12 @@ import { type KeyboardEvent, type PointerEvent, useEffect, useRef } from "react"
 import { cx } from "@/lib/cx";
 import { type ImageView, pad2 } from "@/lib/work/derive";
 import { CreditLine } from "./credit-line";
-import { MediaFigure } from "./media-figure";
+import { MediaFigure, isCropped, isMotion } from "./media-figure";
 
 // Horizontal travel (px) that counts as a swipe on touch screens.
 const SWIPE = 50;
+// How far ↑ and ↓ scroll a cropped image (px).
+const SCROLL_STEP = 120;
 
 // The button that opens a figure: the visible one (after a client navigation
 // Next keeps the previous route's tree mounted but hidden, and ids can repeat).
@@ -19,7 +21,7 @@ function findOpener(id: string): HTMLElement | null {
 // The product page's full-screen viewer: a native modal <dialog> in the Life
 // palette (data-side="life" keeps it dark on the light Work side). `current` (the ?fig= id) drives it: a known id opens it, null
 // closes it. The owner keeps the URL in step (useViewerHistory). Keys: ← →
-// step through `items` (wrapping), Esc closes. On close, focus returns to
+// step through `items` (wrapping), ↑ ↓ scroll a cropped image, Esc closes. On close, focus returns to
 // whatever opened it (or, with no opener, to the figure's own button).
 export function MediaViewer({
   title,
@@ -85,6 +87,12 @@ export function MediaViewer({
     } else if (event.key === "ArrowLeft") {
       event.preventDefault();
       step(-1);
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      // Works wherever the focus is; a focused stage scrolls natively.
+      const stage = ref.current?.querySelector<HTMLElement>("[data-scroll-stage]");
+      if (!stage || stage === event.target) return;
+      event.preventDefault();
+      stage.scrollBy({ top: event.key === "ArrowDown" ? SCROLL_STEP : -SCROLL_STEP });
     }
   }
 
@@ -145,7 +153,9 @@ export function MediaViewer({
   );
 }
 
-// One figure with previous/next and the caption line.
+// One figure with previous/next and the caption line. An image the page crops
+// is shown whole here, at the stage's width, and the stage scrolls; everything
+// else (clips too) fits the stage.
 function ViewerStage({
   item,
   position,
@@ -158,6 +168,7 @@ function ViewerStage({
   onNext: () => void;
 }) {
   const startX = useRef<number | null>(null);
+  const scrolls = isCropped(item) && !isMotion(item);
 
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
     startX.current = event.clientX;
@@ -176,14 +187,32 @@ function ViewerStage({
         onPointerDown={onPointerDown}
         onPointerUp={onPointerUp}
         onDragStart={(e) => e.preventDefault()}
-        className="grid min-h-0 flex-1 touch-pan-y grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 py-4 md:gap-4 [&_img]:[-webkit-user-drag:none]"
+        className={cx(
+          "grid min-h-0 flex-1 touch-pan-y grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 py-4 md:gap-4 [&_img]:[-webkit-user-drag:none]",
+          scrolls && "grid-rows-[minmax(0,1fr)]",
+        )}
       >
         <button type="button" aria-label="Previous figure" onClick={onPrev} className="px-2 py-4 type-body text-fg-muted hover:text-fg">
           ←
         </button>
-        <div className="flex h-full min-h-0 items-center justify-center">
-          <MediaFigure media={item} sizes="100vw" fit eager />
-        </div>
+        {scrolls ? (
+          <div
+            data-scroll-stage
+            role="region"
+            aria-label={`${item.label}, full image`}
+            tabIndex={0}
+            className="h-full min-h-0 touch-pan-y overflow-y-auto overscroll-contain"
+          >
+            {/* Centred while it is shorter than the stage (a phone), from the top once it scrolls. */}
+            <div className="flex min-h-full flex-col justify-center">
+              <MediaFigure media={item} sizes="(min-width: 1440px) 1440px, 100vw" fit="width" eager />
+            </div>
+          </div>
+        ) : (
+          <div className="flex h-full min-h-0 items-center justify-center">
+            <MediaFigure media={item} sizes="100vw" fit eager />
+          </div>
+        )}
         <button type="button" aria-label="Next figure" onClick={onNext} className="px-2 py-4 type-body text-fg-muted hover:text-fg">
           →
         </button>

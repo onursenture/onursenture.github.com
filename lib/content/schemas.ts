@@ -26,7 +26,7 @@ function build(strict: boolean) {
     credits: z.array(creditSchema).optional(),
     image: z.string().optional(),
     pin: pinSchema.optional(),
-    display: z.literal("natural").optional(),
+    display: z.enum(["natural", "crop"]).optional(),
   });
 
   // Body paragraphs: at least one, none empty.

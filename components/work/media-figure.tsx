@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { PictureView } from "@/components/picture-view";
 import { PlaceholderWash } from "@/components/ui/dither";
 import { cx } from "@/lib/cx";
-import { isSixteenTen } from "@/lib/media/rules";
+import { isSixteenTen, isTallerThanSlot } from "@/lib/media/rules";
 import type { ImageView } from "@/lib/work/derive";
 import { MotionView } from "./motion-view";
 
@@ -15,8 +15,9 @@ export interface MediaFigureProps {
   label?: string;
   // No FIG label (thumbnails).
   bare?: boolean;
-  // Fit inside the viewer stage instead of filling the width.
-  fit?: boolean;
+  // Fit inside the viewer stage instead of filling the width. "width": as wide
+  // as the stage allows at its own ratio, for a stage that scrolls.
+  fit?: boolean | "width";
   priority?: boolean;
   // Show a motion item's poster instead of playing it (thumbnails, the home grid).
   still?: boolean;
@@ -41,13 +42,20 @@ function mediaSize(media: ImageView): { width: number; height: number } | undefi
   return image.video ?? image;
 }
 
-// How a figure is drawn. 16:10 media (and placeholders) fill the slot; any
-// other shape is Frame (contained on the wash) unless the image asks for
-// Natural. `forceFrame` wins over Natural.
+// True when only the top of the media shows on the page (its setting is Crop).
+export function isCropped(media: ImageView): boolean {
+  const size = mediaSize(media);
+  return Boolean(size) && media.display === "crop" && isTallerThanSlot(size!.width, size!.height);
+}
+
+// How a figure is drawn. 16:10 media (and placeholders) fill the slot, and so
+// does a Crop, from its top edge; any other shape is Frame (contained on the
+// wash) unless the image asks for Natural. `forceFrame` wins over both.
 export function figureDrawing(media: ImageView, forceFrame = false): FigureDrawing {
   const size = mediaSize(media);
   if (!size || isSixteenTen(size.width, size.height)) return "fill";
   if (forceFrame) return "frame";
+  if (isCropped(media)) return "fill";
   return media.display === "natural" ? "natural" : "frame";
 }
 
@@ -72,6 +80,10 @@ export function naturalStyle({ width, height }: { width: number; height: number 
     aspectRatio: `${width} / ${height}`,
   };
 }
+
+// The viewer's scrolled image: at most its own pixels, and 1440px so a
+// full-page screenshot stays at a readable size on a wide screen.
+const FIT_WIDTH_MAX = 1440;
 
 // Frame's stage: a 16:10 slot on the wash whose inset box (a size container,
 // so cq units are the box's own size) holds the contained media. The page and
@@ -106,10 +118,15 @@ export function MediaFigure({ media, sizes, ratio, label, bare = false, fit = fa
   const mediaClass =
     drawing !== "fill"
       ? CONTAINED_MEDIA_CLASS
-      : fit
-        ? "mx-auto max-h-[62dvh] w-auto max-w-full border object-contain"
-        : cx("w-full border object-cover object-top", ratio ?? "aspect-[16/10]");
-  const style = size ? (drawing === "frame" ? frameStyle(size) : drawing === "natural" ? naturalStyle(size) : undefined) : undefined;
+      : fit === "width"
+        ? "mx-auto block h-auto w-full border"
+        : fit
+          ? "mx-auto max-h-[62dvh] w-auto max-w-full border object-contain"
+          : cx("w-full border object-cover object-top", ratio ?? "aspect-[16/10]");
+  let style: CSSProperties | undefined;
+  if (size && drawing === "frame") style = frameStyle(size);
+  else if (size && drawing === "natural") style = naturalStyle(size);
+  else if (size && fit === "width") style = { maxWidth: Math.min(size.width, FIT_WIDTH_MAX) };
 
   let content: ReactNode = null;
   if (media.image?.video && !still) {
