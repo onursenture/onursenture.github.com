@@ -27,6 +27,7 @@ export interface DocEditorState {
   canPublish: boolean;
   blocked: boolean;
   canSave: boolean;
+  unpublished: boolean;
   save: () => Promise<void>;
   // Waits for the requests in flight without writing.
   idle: () => Promise<void>;
@@ -35,6 +36,8 @@ export interface DocEditorState {
   publish: () => Promise<void>;
   discard: () => Promise<void>;
   reset: () => Promise<void>;
+  // The page was taken off the site (Unpublish).
+  markUnpublished: () => void;
   // Show issues that came from another action (delete page, upload).
   report: (issues: Issue[]) => void;
 }
@@ -130,6 +133,7 @@ export function useDocEditor<T>(init: DocEditorInit<T>): DocEditor<T> {
     publish: session.publish,
     discard: () => runAndReload("Discard the draft and go back to the published version?", "Discard", session.discard),
     reset: () => runAndReload("Reset to the repo version? The published edits are removed from the site.", "Reset", session.reset),
+    markUnpublished: session.markUnpublished,
     report: session.report,
   };
 }

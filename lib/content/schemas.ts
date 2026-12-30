@@ -57,7 +57,9 @@ function build(strict: boolean) {
     blocks: z.array(blockSchema),
   });
 
-  const workIndexSchema = z.object({ slugs: z.array(z.string()) });
+  // `unpublished`: listed pages that are off the site for now. They stay in
+  // `slugs`, so publishing one again puts it back in its place.
+  const workIndexSchema = z.object({ slugs: z.array(z.string()), unpublished: z.array(z.string()).optional() });
 
   const pinsSchema = z.object({ order: z.array(z.object({ slug: z.string(), imageId: z.string() })) });
 

@@ -27,11 +27,11 @@ async function Gate({ params }: Pick<PageProps<"/admin/work/[slug]">, "params">)
   await requireAdminPage(`/admin/work/${slug}/`);
   const loaded = await loadDoc<ProductPage | null>(workKey(slug));
   if (!loaded.value) notFound();
-  const { entries, live } = await loadPageContext(loaded.value);
+  const { entries, live, unpublished } = await loadPageContext(loaded.value);
   return (
     <PageEditor
       key={loaded.docKey}
-      init={loaded as DocEditorInit<ProductPage>}
+      init={{ ...(loaded as DocEditorInit<ProductPage>), unpublished }}
       locked={lockedIds(loaded.baseline)}
       entries={entries}
       live={live}

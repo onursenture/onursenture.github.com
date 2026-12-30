@@ -23,7 +23,7 @@ async function saveDraft(page: Page) {
 }
 
 async function publish(page: Page) {
-  await page.getByRole("button", { name: "Publish" }).click();
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
   await expect(status(page)).toContainText("Published", { timeout: 15_000 });
 }
 
@@ -329,6 +329,44 @@ test("New page: create, publish, see it live, then delete it", async ({ page }) 
   expect((await page.request.get("/work/e2e-page/")).status()).toBe(404);
 });
 
+test("Unpublish takes a page off the site with its links and pin, and Publish brings it back", async ({ page }) => {
+  await page.goto("/");
+  const row = page.locator("#experience li li").filter({ hasText: "Beatografi" });
+  await expect(row.getByRole("link", { name: "Beatografi" })).toBeVisible();
+  const before = await row.innerText();
+  await expect(page.locator("#selected-work")).toContainText("Beatografi");
+
+  await signIn(page, "/admin/work/beatografi/");
+  await page.getByRole("button", { name: "Unpublish" }).click();
+  await expect(ask(page)).toHaveAccessibleName("Unpublish Beatografi? It leaves the site at once. Its content stays here, and Publish brings it back.");
+  await ask(page).getByRole("button", { name: "Unpublish" }).click();
+  await expect(status(page)).toContainText("Unpublished");
+  await expect(page.getByText("Unpublished: not on the site")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Unpublish" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Open page ↗" })).toHaveCount(0);
+
+  expect((await page.request.get("/work/beatografi/")).status()).toBe(404);
+  await page.goto("/");
+  await expect(row).toHaveText(/Beatografi/);
+  await expect(row.getByRole("link")).toHaveCount(0);
+  expect(await row.innerText()).toBe(before);
+  await expect(page.locator("#selected-work")).not.toContainText("Beatografi");
+
+  await page.goto("/admin/");
+  const listed = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: "Beatografi", exact: true }) });
+  await expect(listed).toContainText("unpublished · not live");
+  await listed.getByRole("link").click();
+  await expect(status(page)).toContainText("Unpublished");
+  // Nothing was edited: Publish is on, and the page comes back as it was.
+  await publish(page);
+  await expect(page.getByRole("link", { name: "Open page ↗" })).toBeVisible();
+  await page.goto("/work/beatografi/");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Beatografi");
+  await page.goto("/");
+  await expect(row.getByRole("link", { name: "Beatografi" })).toBeVisible();
+  await expect(page.locator("#selected-work")).toContainText("Beatografi");
+});
+
 test("the footer offers Edit after sign-in", async ({ page }) => {
   await signIn(page, "/admin/");
   await page.goto("/work/nebuu/");
@@ -347,7 +385,7 @@ test("Gonna: a publish issue names its field, opens its card, and a pin publishe
   // Close both cards: the banner has to open them again.
   await block.locator("button[aria-expanded]").first().click();
   // Publish saves first, then refuses.
-  await page.getByRole("button", { name: "Publish" }).click();
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
 
   const banner = page.getByRole("alert").filter({ hasText: "Publishing is blocked:" });
   const issue = banner.getByRole("button", { name: "Gonna › Highlights › Gonna for iPhone › Pin title: is required" });

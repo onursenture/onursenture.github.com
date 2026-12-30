@@ -1,7 +1,7 @@
 "use server";
 
 import { updateTag } from "next/cache";
-import { type NewPageInput, createPage, deletePage, discardDraft, publishDoc, resetDoc, saveDraft } from "@/lib/admin/operations";
+import { type NewPageInput, createPage, deletePage, discardDraft, publishDoc, resetDoc, saveDraft, unpublishPage } from "@/lib/admin/operations";
 import type { ActionResult } from "@/lib/admin/results";
 import { run } from "@/lib/admin/run";
 import { isAdmin } from "@/lib/auth/admin";
@@ -59,6 +59,14 @@ export async function resetDocAction(key: string): Promise<ActionResult> {
 
 export async function createPageAction(input: NewPageInput): Promise<ActionResult<{ slug: string }>> {
   return run((store) => createPage(store, input, new Date()));
+}
+
+export async function unpublishPageAction(slug: string): Promise<ActionResult> {
+  return run(async (store) => {
+    const result = await unpublishPage(store, slug, new Date());
+    if (result.status === "ok") updateTag(CONTENT_TAG);
+    return result;
+  });
 }
 
 export async function deletePageAction(slug: string): Promise<ActionResult> {

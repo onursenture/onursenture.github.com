@@ -102,12 +102,47 @@ export interface ResolveOptions {
   loose?: boolean;
 }
 
-export function indexSlugs(values: DocValues, { loose = false }: ResolveOptions = {}): string[] {
-  return parsed(values, "work-index", loose ? looseWorkIndexSchema : workIndexSchema)?.slugs ?? productPages.map((page) => page.slug);
+export interface WorkIndex {
+  // Every listed page in order, the unpublished ones included.
+  slugs: string[];
+  unpublished: string[];
+}
+
+export function workIndex(values: DocValues, { loose = false }: ResolveOptions = {}): WorkIndex {
+  const index = parsed(values, "work-index", loose ? looseWorkIndexSchema : workIndexSchema);
+  return { slugs: index?.slugs ?? productPages.map((page) => page.slug), unpublished: index?.unpublished ?? [] };
+}
+
+// The pages on the site.
+export function indexSlugs(values: DocValues, options: ResolveOptions = {}): string[] {
+  const { slugs, unpublished } = workIndex(values, options);
+  return slugs.filter((slug) => !unpublished.includes(slug));
 }
 
 export function resolvePage(values: DocValues, slug: string, { loose = false }: ResolveOptions = {}): ProductPage | null {
   return parsed(values, workKey(slug), loose ? looseProductPageSchema : productPageSchema) ?? productPages.find((page) => page.slug === slug) ?? null;
+}
+
+// An unpublished page comes back, so Experience and the resume keep their links
+// to it in the stored documents. The site shows those rows without the link
+// (an Experience row keeps the page's years) until the page is published again.
+function withoutLinksTo(hidden: ProductPage[], experience: ExperienceEntry[], resume: Resume): Pick<SiteContent, "experience" | "resume"> {
+  if (hidden.length === 0) return { experience, resume };
+  const byHref = new Map(hidden.map((page) => [`/work/${page.slug}/`, page]));
+  return {
+    experience: experience.map((entry) => ({
+      ...entry,
+      children: entry.children.map((child) => {
+        const page = child.href ? byHref.get(child.href) : undefined;
+        if (!page) return child;
+        return { title: child.title, note: child.note, years: page.facts.find((fact) => fact.label === "Years")?.value || child.years };
+      }),
+    })),
+    resume: {
+      ...resume,
+      projects: resume.projects.map((project) => (project.href && byHref.has(project.href) ? { title: project.title, line: project.line } : project)),
+    },
+  };
 }
 
 export function resolveSite(values: DocValues, options: ResolveOptions = {}): SiteContent {
@@ -118,12 +153,17 @@ export function resolveSite(values: DocValues, options: ResolveOptions = {}): Si
     if (!page) console.warn(`[content] work-index lists "${slug}", which has no page`);
     return page ? [page] : [];
   });
+  const hidden = workIndex(values, options).unpublished.flatMap((slug) => resolvePage(values, slug, options) ?? []);
+  const linking = withoutLinksTo(
+    hidden,
+    parsed(values, "experience", loose ? looseExperienceSchema : experienceSchema) ?? repo.experience,
+    parsed(values, "resume", loose ? looseResumeSchema : resumeSchema) ?? repo.resume,
+  );
   return {
     pages,
     pins: parsed(values, "pins", loose ? loosePinsSchema : pinsSchema)?.order ?? repo.pins,
     lab: parsed(values, "lab", loose ? looseLabSchema : labSchema) ?? repo.lab,
     profile: parsed(values, "profile", loose ? looseProfileSchema : profileSchema) ?? repo.profile,
-    experience: parsed(values, "experience", loose ? looseExperienceSchema : experienceSchema) ?? repo.experience,
-    resume: parsed(values, "resume", loose ? looseResumeSchema : resumeSchema) ?? repo.resume,
+    ...linking,
   };
 }

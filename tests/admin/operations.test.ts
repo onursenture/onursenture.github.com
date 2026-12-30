@@ -6,7 +6,7 @@ import { experience } from "@/content/experience";
 import { productPages } from "@/content/work";
 import type { OrgId } from "@/content/orgs";
 import type { ProductPage } from "@/content/work/types";
-import { createPage, deletePage, discardDraft, newPage, publishDoc, resetDoc, saveDraft } from "@/lib/admin/operations";
+import { createPage, deletePage, discardDraft, newPage, publishDoc, resetDoc, saveDraft, unpublishPage } from "@/lib/admin/operations";
 import { FileContentStore } from "@/lib/content/file-store";
 import { indexSlugs, publishedValues, repoSite, resolveSite } from "@/lib/content/site";
 import type { ContentStore } from "@/lib/content/store";
@@ -215,5 +215,65 @@ describe("discardDraft and resetDoc", () => {
     const result = await resetDoc(store, "experience", any);
     expect(result).toMatchObject({ status: "invalid", issues: [{ doc: "experience" }] });
     expect(await store.getDoc("experience")).not.toBeNull();
+  });
+});
+
+describe("unpublishPage", () => {
+  const slugs = async () => (await live()).pages.map((p) => p.slug);
+
+  it("takes a page off the site and keeps its published value and its draft", async () => {
+    await saveDraft(store, "work/nebuu", { ...nebuu, intro: "Published." }, null, t0);
+    await publishDoc(store, "work/nebuu", t0, any);
+    await saveDraft(store, "work/nebuu", { ...nebuu, intro: "Drafted." }, null, t0);
+    // Experience and the resume link Nebuu: that does not stop it.
+    expect(await unpublishPage(store, "nebuu", t1)).toEqual({ status: "ok" });
+    expect(await slugs()).not.toContain("nebuu");
+    expect(await store.getDoc("work/nebuu")).toMatchObject({ published: { intro: "Published." }, draft: { intro: "Drafted." } });
+  });
+
+  it("publishes an unpublished repo page again without a draft, in its old place", async () => {
+    const before = await slugs();
+    await unpublishPage(store, "nebuu", t0);
+    expect(await publishDoc(store, "work/nebuu", t1, any, null)).toEqual({ status: "ok", publishedAt: t1.toISOString() });
+    expect(await slugs()).toEqual(before);
+    // No edit was made, so the page still follows the repo.
+    expect(await store.getDoc("work/nebuu")).toBeNull();
+    expect((await publishDoc(store, "work/nebuu", t1, any)).status).toBe("invalid");
+  });
+
+  it("publishes a draft of an unpublished page and puts the page back", async () => {
+    await unpublishPage(store, "nebuu", t0);
+    await saveDraft(store, "work/nebuu", { ...nebuu, intro: "Back." }, null, t0);
+    expect((await publishDoc(store, "work/nebuu", t1, any)).status).toBe("ok");
+    expect((await live()).pages.find((p) => p.slug === "nebuu")?.intro).toBe("Back.");
+  });
+
+  it("keeps other pages unpublished when one is published or deleted", async () => {
+    await unpublishPage(store, "nebuu", t0);
+    await unpublishPage(store, "gonna", t0);
+    await publishDoc(store, "work/gonna", t1, any);
+    expect(await slugs()).not.toContain("nebuu");
+    expect(await slugs()).toContain("gonna");
+    await createPage(store, { slug: "x", org: "orkestra", title: "X", kind: "" }, t0);
+    await deletePage(store, "x", t1, any);
+    expect(await slugs()).not.toContain("nebuu");
+  });
+
+  it("lets Experience publish while it links an unpublished page, and keeps the link", async () => {
+    await unpublishPage(store, "nebuu", t0);
+    await saveDraft(store, "experience", experience, null, t0);
+    expect((await publishDoc(store, "experience", t1, any)).status).toBe("ok");
+    expect((await store.getDoc("experience"))?.published).toEqual(experience);
+  });
+
+  it("refuses to delete an unpublished page that Experience still links", async () => {
+    await unpublishPage(store, "nebuu", t0);
+    expect(await deletePage(store, "nebuu", t1, any)).toMatchObject({ status: "invalid" });
+  });
+
+  it("refuses a page that is not on the site", async () => {
+    expect((await unpublishPage(store, "ghost", t0)).status).toBe("invalid");
+    expect((await unpublishPage(store, "../lab", t0)).status).toBe("invalid");
+    expect(await store.listDocs()).toEqual([]);
   });
 });

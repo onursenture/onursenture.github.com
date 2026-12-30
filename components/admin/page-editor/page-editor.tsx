@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { deletePageAction } from "@/app/admin/actions";
+import { deletePageAction, unpublishPageAction } from "@/app/admin/actions";
 import { Button } from "@/components/ui/button";
 import type { Block, ProductPage, WorkImage } from "@/content/work/types";
 import type { DocEditorInit } from "@/lib/admin/results";
@@ -46,6 +46,17 @@ function deleteMessage(result: Exclude<Awaited<ReturnType<typeof deletePageActio
   }
 }
 
+function unpublishMessage(result: Exclude<Awaited<ReturnType<typeof unpublishPageAction>>, { status: "ok" }>): string {
+  switch (result.status) {
+    case "unauthorized":
+      return "Signed out — sign in again.";
+    case "unavailable":
+      return "Database unavailable.";
+    default:
+      return "Couldn't unpublish this page. Reload and try again.";
+  }
+}
+
 // A product page's editor (spec §2.3): header fields, then the blocks as
 // collapsible, reorderable cards; the open card is the one the preview outlines.
 // The route keys this by document, so switching pages remounts it.
@@ -63,11 +74,12 @@ export function PageEditor({ init, locked, entries: initialEntries, live, hasRep
   const blocks = useKeyedList(page.blocks, (next) => set({ blocks: next }));
   const lockedBlocks = new Set(locked.blocks);
   const lockedImages = new Set(locked.images);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const deleteAlert = useRef<HTMLParagraphElement>(null);
+  // Why Unpublish or Delete page failed.
+  const [actionError, setActionError] = useState<string | null>(null);
+  const actionAlert = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    if (deleteError) deleteAlert.current?.scrollIntoView({ block: "nearest" });
-  }, [deleteError]);
+    if (actionError) actionAlert.current?.scrollIntoView({ block: "nearest" });
+  }, [actionError]);
   const pageImageIds = pageImages(page).map((image) => image.id);
   const openIndex = openKey ? blocks.keys.indexOf(openKey) : -1;
   const focusId = openIndex >= 0 ? page.blocks[openIndex].id : null;
@@ -129,12 +141,26 @@ export function PageEditor({ init, locked, entries: initialEntries, live, hasRep
     if (await confirm({ question, confirmLabel: "Delete" })) blocks.remove(index);
   }
 
-  // Delete problems get their own line: they are not publish issues, so they
-  // leave the editor's status (and Publish) alone.
+  // Unpublish and delete problems get their own line: they are not publish
+  // issues, so they leave the editor's status (and Publish) alone.
+  async function unpublishPage() {
+    const question = `Unpublish ${page.title || page.slug}? It leaves the site at once. Its content stays here, and Publish brings it back.`;
+    if (!(await confirm({ question, confirmLabel: "Unpublish" }))) return;
+    setActionError(null);
+    await editor.idle();
+    // A request that throws (the network) reads like the rest: try again.
+    const result = await unpublishPageAction(page.slug).catch(() => ({ status: "conflict" as const }));
+    if (result.status === "ok") {
+      editor.markUnpublished();
+      router.refresh();
+    } else setActionError(unpublishMessage(result));
+  }
+
   async function deletePage() {
-    const question = live ? `Delete ${page.title || page.slug}? It leaves the site at once.` : "Delete this draft page?";
+    const name = page.title || page.slug;
+    const question = live ? `Delete ${name}? It leaves the site at once.` : editor.unpublished ? `Delete ${name}? Its content here is lost.` : "Delete this draft page?";
     if (!(await confirm({ question, confirmLabel: "Delete page" }))) return;
-    setDeleteError(null);
+    setActionError(null);
     // Let the requests in flight land, but write no unsaved edit: the page is
     // going. The edit is dropped only once the delete succeeded.
     await editor.idle();
@@ -142,7 +168,7 @@ export function PageEditor({ init, locked, entries: initialEntries, live, hasRep
     if (result.status === "ok") {
       editor.abandon();
       router.push("/admin/");
-    } else setDeleteError(deleteMessage(result));
+    } else setActionError(deleteMessage(result));
   }
 
   const extra = (
@@ -150,6 +176,11 @@ export function PageEditor({ init, locked, entries: initialEntries, live, hasRep
       {hasRepo && editor.publishedAt ? (
         <Button variant="text" onClick={() => void editor.reset()}>
           Reset to repo version
+        </Button>
+      ) : null}
+      {live && !editor.unpublished ? (
+        <Button variant="text" onClick={() => void unpublishPage()} disabled={editor.blocked}>
+          Unpublish
         </Button>
       ) : null}
       <Button variant="text" onClick={() => void deletePage()}>
@@ -164,20 +195,24 @@ export function PageEditor({ init, locked, entries: initialEntries, live, hasRep
       editor={editor}
       preview={`/admin/preview/work/${page.slug}/`}
       focusId={focusId}
-      openHref={live ? `/work/${page.slug}/` : undefined}
+      openHref={live && !editor.unpublished ? `/work/${page.slug}/` : undefined}
       extraActions={extra}
       // A page never published has no version to go back to; Delete page
       // removes the draft instead.
-      hideDiscard={!live && !editor.publishedAt}
+      hideDiscard={!live && !editor.unpublished && !editor.publishedAt}
       onIssue={openIssue}
     >
       <div className="flex flex-col gap-6">
-        {deleteError ? (
-          <p ref={deleteAlert} role="alert" className="border border-danger bg-danger-bg px-3 py-2 type-meta text-danger">
-            {deleteError}
+        {actionError ? (
+          <p ref={actionAlert} role="alert" className="border border-danger bg-danger-bg px-3 py-2 type-meta text-danger">
+            {actionError}
           </p>
         ) : null}
-        {live ? null : <p className="border border-line px-3 py-2 type-meta text-fg-muted">New page: not on the site until you publish it.</p>}
+        {editor.unpublished ? (
+          <p className="border border-line px-3 py-2 type-meta text-fg-muted">Unpublished: not on the site, and links and pins to it are hidden. Publish brings it back.</p>
+        ) : live ? null : (
+          <p className="border border-line px-3 py-2 type-meta text-fg-muted">New page: not on the site until you publish it.</p>
+        )}
         <HeaderFields page={page} docKey={init.docKey} issues={shown} onChange={set} />
         <section className="flex flex-col gap-2">
           <h2 className="type-label text-fg-muted">Blocks</h2>

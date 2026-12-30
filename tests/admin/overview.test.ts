@@ -34,4 +34,12 @@ describe("docRows", () => {
     expect(pages.at(-1)).toMatchObject({ key: "work/brand-new", title: "Brand New", state: "new" });
     expect(home.find((row) => row.key === "lab")?.state).toBe("draft");
   });
+
+  it("marks an unpublished page in its place, whether or not it is stored", () => {
+    const slugs = productPages.map((p) => p.slug);
+    const index = doc("work-index", null, { slugs, unpublished: ["nebuu", "gonna"] });
+    const { pages } = docRows([index, doc("work/nebuu", nebuu, nebuu)]);
+    expect(pages.map((row) => row.key)).toEqual(slugs.map((slug) => `work/${slug}`));
+    expect(pages.filter((row) => row.state === "unpublished").map((row) => row.key).sort()).toEqual(["work/gonna", "work/nebuu"]);
+  });
 });
