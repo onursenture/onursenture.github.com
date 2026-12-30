@@ -77,10 +77,7 @@ export function BlockCard(props: BlockCardProps) {
           <span className="border border-line px-1 type-label text-fg-muted">{block.kind}</span>
           <span className="truncate type-body">{label}</span>
         </button>
-        <span className="type-label text-fg-muted">
-          {block.id}
-          {locked ? " · locked" : ""}
-        </span>
+        <span className="type-label text-fg-muted">{block.id}</span>
         <RemoveButton label={`Delete block ${label}`} onClick={onRemove} />
       </div>
       {mine.length > 0 && !open ? <p className="px-2 pb-1.5 type-meta text-danger">Needs attention</p> : null}
@@ -95,7 +92,7 @@ export function BlockCard(props: BlockCardProps) {
             label="Id"
             value={block.id}
             disabled={locked}
-            hint={locked ? "Published: permanent" : "The #anchor Selected work links to; permanent once published"}
+            hint={locked ? "Fixed so published links keep working; everything else stays editable" : "The #anchor Selected work links to; permanent once published"}
             onChange={(id) => onChange({ ...block, id })}
           />
           {block.kind === "text" ? (
