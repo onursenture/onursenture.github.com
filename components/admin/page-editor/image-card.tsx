@@ -128,7 +128,7 @@ export function ImageCard({
             label="Id"
             value={image.id}
             disabled={locked}
-            hint={locked ? "Published: permanent" : "Names the file and ?fig= links; permanent once published"}
+            hint={locked ? "Fixed so published links keep working; everything else stays editable" : "Names the file and ?fig= links; permanent once published"}
             onChange={(id) => onChange({ ...image, id })}
           />
           <PairsField
