@@ -4,7 +4,7 @@ import type { ProductPage } from "@/content/work/types";
 import type { Issue } from "@/lib/content/issues";
 import { type DocKey, KEBAB, slugOfKey, workKey } from "@/lib/content/keys";
 import { schemaFor } from "@/lib/content/schemas";
-import { indexSlugs, publishedValues, repoValue, resolveSite } from "@/lib/content/site";
+import { type WorkIndex, indexSlugs, publishedValues, repoValue, resolveSite, workIndex } from "@/lib/content/site";
 import type { ContentStore } from "@/lib/content/store";
 import { validateSite, zodIssues } from "@/lib/content/validate-site";
 import type { OpResult } from "./results";
@@ -32,9 +32,15 @@ export async function saveDraft(
   return result.ok ? { status: "ok", draftUpdatedAt: result.draftUpdatedAt.toISOString() } : { status: "conflict" };
 }
 
+// The stored work-index; `unpublished` is left out while it is empty.
+function indexDoc({ slugs, unpublished }: WorkIndex): { slugs: string[]; unpublished?: string[] } {
+  return unpublished.length > 0 ? { slugs, unpublished } : { slugs };
+}
+
 // Validates the would-be site (this draft over every published document over
 // the repo) and only then makes the draft live. A page that isn't listed yet
-// is appended to work-index in the same step.
+// is appended to work-index in the same step; an unpublished one goes back to
+// its place there, also without a draft (nothing was edited while it was off).
 export async function publishDoc(
   store: ContentStore,
   key: DocKey,
@@ -47,27 +53,36 @@ export async function publishDoc(
   const docs = await store.listDocs();
   const doc = docs.find((item) => item.key === key);
   if (expected !== undefined && (doc?.draftUpdatedAt?.toISOString() ?? null) !== expected) return { status: "conflict" };
-  if (doc?.draft == null) return invalid([{ doc: key, at: "", message: "there is no draft to publish" }]);
+  const values = publishedValues(docs);
+  const slug = slugOfKey(key);
+  const current = workIndex(values);
+  if (doc?.draft == null) {
+    if (slug === null || !current.unpublished.includes(slug)) return invalid([{ doc: key, at: "", message: "there is no draft to publish" }]);
+    const index = indexDoc({ slugs: current.slugs, unpublished: current.unpublished.filter((item) => item !== slug) });
+    values.set("work-index", index);
+    const issues = validateSite(resolveSite(values), hasImage);
+    if (issues.length > 0) return invalid(issues);
+    await store.publish("work-index", index, now);
+    return { status: "ok", publishedAt: now.toISOString() };
+  }
   const parsed = schemaFor(key).safeParse(doc.draft);
   if (!parsed.success) return invalid(zodIssues(key, parsed.error));
 
-  const values = publishedValues(docs);
   values.set(key, parsed.data);
-  const slug = slugOfKey(key);
-  let index: string[] | null = null;
+  let index: ReturnType<typeof indexDoc> | null = null;
   if (slug !== null) {
     if ((parsed.data as ProductPage).slug !== slug) return invalid([{ doc: key, at: "slug", message: `the page's slug must stay "${slug}"` }]);
-    const current = indexSlugs(values);
-    if (!current.includes(slug)) {
-      index = [...current, slug];
-      values.set("work-index", { slugs: index });
+    const listed = current.slugs.includes(slug);
+    if (!listed || current.unpublished.includes(slug)) {
+      index = indexDoc({ slugs: listed ? current.slugs : [...current.slugs, slug], unpublished: current.unpublished.filter((item) => item !== slug) });
+      values.set("work-index", index);
     }
   }
 
   const issues = validateSite(resolveSite(values), hasImage);
   if (issues.length > 0) return invalid(issues);
   await store.publish(key, parsed.data, now);
-  if (index) await store.publish("work-index", { slugs: index }, now);
+  if (index) await store.publish("work-index", index, now);
   return { status: "ok", publishedAt: now.toISOString() };
 }
 
@@ -140,6 +155,18 @@ export async function createPage(store: ContentStore, input: NewPageInput, now: 
   return result.ok ? { status: "ok", slug: input.slug } : { status: "conflict" };
 }
 
+// Takes a page off the site and keeps everything stored for it: its published
+// value, its draft and its place in work-index. Publish brings it back. No
+// validation: the links to it go away with it (resolveSite), so it can't leave
+// the site invalid, and nothing else should stand in the way.
+export async function unpublishPage(store: ContentStore, slug: string, now: Date): Promise<OpResult> {
+  const values = publishedValues(await store.listDocs());
+  if (!indexSlugs(values).includes(slug)) return invalid([{ doc: "work-index", at: "", message: `"${slug}" is not on the site` }]);
+  const { slugs, unpublished } = workIndex(values);
+  await store.publish("work-index", indexDoc({ slugs, unpublished: [...unpublished, slug] }), now);
+  return { status: "ok" };
+}
+
 // Removes a page from the live site in one validated step: work-index loses the
 // slug and the page's row goes. Blocked while Experience links the page.
 export async function deletePage(
@@ -152,17 +179,17 @@ export async function deletePage(
   if (!KEBAB.test(slug)) return invalid([{ doc: key, at: "slug", message: `"${slug}" is not a page` }]);
   const docs = await store.listDocs();
   const values = publishedValues(docs);
-  const current = indexSlugs(values);
-  if (!current.includes(slug)) {
+  const current = workIndex(values);
+  if (!current.slugs.includes(slug)) {
     await store.deleteDoc(key);
     return { status: "ok" };
   }
-  const index = current.filter((item) => item !== slug);
-  values.set("work-index", { slugs: index });
+  const index = indexDoc({ slugs: current.slugs.filter((item) => item !== slug), unpublished: current.unpublished.filter((item) => item !== slug) });
+  values.set("work-index", index);
   values.delete(key);
   const issues = validateSite(resolveSite(values), hasImage);
   if (issues.length > 0) return invalid(issues);
-  await store.publish("work-index", { slugs: index }, now);
+  await store.publish("work-index", index, now);
   await store.deleteDoc(key);
   return { status: "ok" };
 }

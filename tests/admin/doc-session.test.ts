@@ -493,3 +493,33 @@ describe("a dirty init", () => {
     expect(setup({ dirty: true, available: false }).session.getSnapshot()).toMatchObject({ status: "unavailable", canSave: false });
   });
 });
+
+describe("an unpublished page", () => {
+  it("can publish with nothing edited, and is on the site after that", async () => {
+    const { actions, session } = setup({ unpublished: true });
+    expect(session.getSnapshot()).toMatchObject({ canPublish: true, unpublished: true });
+    await session.publish();
+    expect(actions.save).not.toHaveBeenCalled();
+    expect(actions.publish).toHaveBeenCalledWith("lab", null);
+    expect(session.getSnapshot()).toMatchObject({ status: "published", canPublish: false, unpublished: false });
+  });
+
+  it("drops the Published status once the page is taken off, and keeps an unsaved edit", async () => {
+    const { session } = setup();
+    edit(session, "a");
+    await session.publish();
+    session.markUnpublished();
+    expect(session.getSnapshot()).toMatchObject({ status: "idle", canPublish: true, unpublished: true });
+    edit(session, "b");
+    session.markUnpublished();
+    expect(session.getSnapshot()).toMatchObject({ status: "dirty", value: "b" });
+    expect(session.hasUnsaved).toBe(true);
+  });
+
+  it("stays unpublished when the publish fails", async () => {
+    const { actions, session } = setup({ unpublished: true });
+    actions.publish.mockRejectedValueOnce(new Error("offline"));
+    await session.publish();
+    expect(session.getSnapshot()).toMatchObject({ status: "offline", unpublished: true, canPublish: true });
+  });
+});

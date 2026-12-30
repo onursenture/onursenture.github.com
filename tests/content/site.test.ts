@@ -100,3 +100,27 @@ describe("repoValue", () => {
     expect(repoValue("lab")).toBe(labIndex);
   });
 });
+
+describe("an unpublished page", () => {
+  const index = { slugs: productPages.map((p) => p.slug), unpublished: ["nebuu"] };
+  const site = resolveSite(new Map([["work-index", index]]));
+
+  it("is left out of the pages", () => {
+    expect(site.pages.map((p) => p.slug)).toEqual(index.slugs.filter((slug) => slug !== "nebuu"));
+  });
+
+  it("keeps its Experience row, with its years and without the link", () => {
+    const row = site.experience.flatMap((entry) => entry.children).find((child) => child.title === "Nebuu");
+    expect(row).toMatchObject({ years: nebuu.facts.find((fact) => fact.label === "Years")!.value });
+    expect(row?.href).toBeUndefined();
+    const linked = (entries: typeof site.experience) => entries.flatMap((entry) => entry.children).filter((child) => child.href).length;
+    expect(linked(site.experience)).toBe(linked(repoSite().experience) - 1);
+  });
+
+  it("keeps its resume project without the link", () => {
+    const before = repoSite().resume.projects;
+    expect(before.some((project) => project.href === "/work/nebuu/")).toBe(true);
+    expect(site.resume.projects.map((project) => project.title)).toEqual(before.map((project) => project.title));
+    expect(site.resume.projects.some((project) => project.href === "/work/nebuu/")).toBe(false);
+  });
+});

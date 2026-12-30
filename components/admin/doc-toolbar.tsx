@@ -54,6 +54,13 @@ function StatusText({ editor }: { editor: DocEditorState }) {
           </>
         );
       }
+      if (editor.unpublished) {
+        return (
+          <>
+            <StatusGlyph status="late" /> Unpublished
+          </>
+        );
+      }
       return editor.publishedAt ? (
         <>
           <StatusGlyph status="ok" /> Published <RelativeTime iso={editor.publishedAt} />

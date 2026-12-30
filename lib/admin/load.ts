@@ -6,7 +6,7 @@ import type { Resume } from "@/content/resume";
 import type { ProductPage } from "@/content/work/types";
 import { getContentStore } from "@/lib/content/get-store";
 import type { DocKey } from "@/lib/content/keys";
-import { draftValues, indexSlugs, publishedValues, repoValue, resolveSite } from "@/lib/content/site";
+import { draftValues, indexSlugs, publishedValues, repoValue, resolvePage, resolveSite, workIndex } from "@/lib/content/site";
 import type { ContentDoc } from "@/lib/content/store";
 import { lookupWith, type MediaEntry, toMediaEntry } from "@/lib/images/lookup";
 import type { ImageEntry } from "@/lib/images/plan";
@@ -44,16 +44,20 @@ export async function loadDoc<T>(key: DocKey): Promise<LoadedDoc<T>> {
 }
 
 // The image entries an editor needs for thumbnails (manifest + uploads), and
-// whether the page is live (listed in the published work-index).
-export async function loadPageContext(page: ProductPage): Promise<{ entries: Record<string, ImageEntry>; live: boolean }> {
+// whether the page is live (listed in the published work-index) or was taken
+// off the site with Unpublish.
+export async function loadPageContext(page: ProductPage): Promise<{ entries: Record<string, ImageEntry>; live: boolean; unpublished: boolean }> {
   let media: MediaEntry[] = [];
   let live = indexSlugs(new Map()).includes(page.slug);
+  let unpublished = false;
   try {
     const store = getContentStore();
     if (store) {
       const [docs, records] = await Promise.all([store.listDocs(), store.listMedia()]);
       media = records.map(toMediaEntry);
-      live = indexSlugs(publishedValues(docs)).includes(page.slug);
+      const values = publishedValues(docs);
+      live = indexSlugs(values).includes(page.slug);
+      unpublished = workIndex(values).unpublished.includes(page.slug);
     }
   } catch (e) {
     console.warn("[admin] loading page context failed:", e instanceof Error ? e.message : e);
@@ -65,11 +69,12 @@ export async function loadPageContext(page: ProductPage): Promise<{ entries: Rec
     const entry = lookup(key);
     if (entry) entries[key] = entry;
   }
-  return { entries, live };
+  return { entries, live, unpublished };
 }
 
-// The live product pages, for Experience rows that link one.
-export async function loadPageOptions(): Promise<{ href: string; title: string }[]> {
+// The product pages, for Experience rows that link one. Unpublished pages are
+// in the list too, marked: a row keeps its link to one while it is off the site.
+export async function loadPageOptions(): Promise<{ href: string; title: string; unpublished: boolean }[]> {
   let values = new Map<string, unknown>();
   try {
     const store = getContentStore();
@@ -77,7 +82,11 @@ export async function loadPageOptions(): Promise<{ href: string; title: string }
   } catch (e) {
     console.warn("[admin] loading pages failed:", e instanceof Error ? e.message : e);
   }
-  return resolveSite(values).pages.map((page) => ({ href: `/work/${page.slug}/`, title: page.title }));
+  const { slugs, unpublished } = workIndex(values);
+  return slugs.flatMap((slug) => {
+    const page = resolvePage(values, slug);
+    return page ? [{ href: `/work/${slug}/`, title: page.title, unpublished: unpublished.includes(slug) }] : [];
+  });
 }
 
 // The pins order as it would publish: the stored order (draft, else

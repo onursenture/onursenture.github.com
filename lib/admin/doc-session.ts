@@ -48,6 +48,8 @@ export interface SessionSnapshot<T> {
   blocked: boolean;
   // There is an unsaved edit and nothing stops a save now (Save draft, Cmd+S).
   canSave: boolean;
+  // The page is off the site (Unpublish); a publish puts it back.
+  unpublished: boolean;
 }
 
 // A request that threw (the network, not the server).
@@ -102,6 +104,7 @@ export class DocSession<T> {
       canPublish: false,
       blocked: this.blocked,
       canSave: this.pending,
+      unpublished: init.unpublished ?? false,
     };
     this.snapshot.canPublish = this.computeCanPublish(this.snapshot);
   }
@@ -167,6 +170,7 @@ export class DocSession<T> {
           savedAt: null,
           publishedAt: result.publishedAt,
           status: this.pending ? "dirty" : "published",
+          unpublished: false,
           previewVersion: this.snapshot.previewVersion + 1,
         });
         return;
@@ -195,6 +199,12 @@ export class DocSession<T> {
 
   discard = () => this.replace(this.actions.discard);
   reset = () => this.replace(this.actions.reset);
+
+  // The page was just taken off the site: "Published" no longer holds. The
+  // draft and an unsaved edit stay as they are.
+  markUnpublished = () => {
+    this.set({ unpublished: true, ...(this.snapshot.status === "published" ? { status: "idle" as const } : {}) });
+  };
 
   // Show issues that came from another action (delete page, upload).
   report = (issues: Issue[]) => {
@@ -265,7 +275,7 @@ export class DocSession<T> {
 
   private computeCanPublish(snapshot: SessionSnapshot<T>) {
     const busy = snapshot.status === "saving" || snapshot.status === "publishing" || snapshot.status === "invalid" || this.blocked;
-    return !busy && (snapshot.hasDraft || this.pending || snapshot.status === "dirty");
+    return !busy && (snapshot.hasDraft || snapshot.unpublished || this.pending || snapshot.status === "dirty");
   }
 
   private set(patch: Partial<SessionSnapshot<T>>) {

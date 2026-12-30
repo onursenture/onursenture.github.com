@@ -12,7 +12,7 @@ import { SortableList } from "./sortable-list";
 import { useDocEditor } from "./use-doc-editor";
 import { useKeyedList } from "./use-keyed-list";
 
-type PageOption = { href: string; title: string };
+type PageOption = { href: string; title: string; unpublished: boolean };
 const ORG_OPTIONS = (Object.keys(ORGS) as OrgId[]).map((id) => ({ value: id, label: ORGS[id].name }));
 // The role's span, once its months are real; "dates" until then.
 function spanOf(role: ExperienceEntry): string {
@@ -62,7 +62,7 @@ function Products({
                   <option value="">No page (give its years)</option>
                   {pages.map((page) => (
                     <option key={page.href} value={page.href}>
-                      {page.title}
+                      {page.unpublished ? `${page.title} (unpublished)` : page.title}
                     </option>
                   ))}
                 </select>

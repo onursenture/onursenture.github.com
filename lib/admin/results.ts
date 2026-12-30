@@ -21,4 +21,7 @@ export interface DocEditorInit<T> {
   // The loaded value differs from the stored one (e.g. resume roles aligned to
   // Experience): start with it as an unsaved edit.
   dirty?: boolean;
+  // A page taken off the site with Unpublish: Publish brings it back, also with
+  // nothing edited.
+  unpublished?: boolean;
 }
