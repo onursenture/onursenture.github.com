@@ -330,6 +330,35 @@ describe("goodreads.fetch", () => {
     await expect(goodreads.fetch({ fetch, env: {}, previous: snapshot(), now: NOW })).rejects.toThrow("404");
   });
 
+  // On 2027-01-02 the 2027 page was a 404 for every account checked.
+  it.each(["2027-01-01T02:25:00.000Z", "2027-02-10T12:00:00.000Z"])(
+    "syncs from last year's page while this year's doesn't exist yet (%s)",
+    async (iso) => {
+      const now = new Date(iso);
+      const fetch = fakeFetch({
+        [readingUrl.replace(String(NOW.getTime()), String(now.getTime()))]: {
+          body: fixture("goodreads-widget-currently-reading.js"),
+        },
+        [yearUrl]: { body: fixture("goodreads-year-2026.html") },
+      });
+      const books = await goodreads.fetch({ fetch, env: {}, previous: snapshot(), now });
+      expect(books.currentlyReading).toHaveLength(5);
+      expect(books.read).toHaveLength(4);
+    },
+  );
+
+  it("throws when this year's page fails with anything but a 404", async () => {
+    const now = new Date("2027-01-01T02:25:00.000Z");
+    const fetch = fakeFetch({
+      [readingUrl.replace(String(NOW.getTime()), String(now.getTime()))]: {
+        body: fixture("goodreads-widget-currently-reading.js"),
+      },
+      [yearUrl]: { body: fixture("goodreads-year-2026.html") },
+      [yearUrl.replace("2026", "2027")]: { status: 500, body: "" },
+    });
+    await expect(goodreads.fetch({ fetch, env: {}, previous: snapshot(), now })).rejects.toThrow("500");
+  });
+
   it("throws when nothing has been read, rather than store an empty shelf", async () => {
     const fetch = fakeFetch({
       [readingUrl]: { body: fixture("goodreads-widget-currently-reading.js") },

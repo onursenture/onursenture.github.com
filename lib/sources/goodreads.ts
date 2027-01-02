@@ -1,6 +1,6 @@
 import * as cheerio from "cheerio";
 import { z } from "zod";
-import { fetchText, fetchTextRetrying, httpUrl } from "./http";
+import { fetchText, fetchTextRetrying, HttpError, httpUrl } from "./http";
 import type { SourceDefinition } from "./types";
 
 // Goodreads retired its public shelf RSS feeds on 2026-10-28: every
@@ -263,6 +263,24 @@ export function yearsToFetch(now: Date): number[] {
   return istanbul.getUTCMonth() === 0 ? [year, year - 1] : [year];
 }
 
+// The Year in Books pages for this run. This year's page is a 404 until
+// Goodreads creates it (on 2027-01-02 no account checked had a 2027 page), which means
+// no books yet. Last year's page must then load, so that Goodreads retiring
+// Year in Books altogether still fails the sync.
+async function fetchYearPages(fetch: typeof globalThis.fetch, userId: string, now: Date): Promise<string[]> {
+  const fetchYear = (year: number) => fetchTextRetrying(fetch, yearInBooksUrl(userId, year));
+  const [year, ...earlier] = yearsToFetch(now);
+  const [current, ...rest] = await Promise.all([
+    fetchYear(year).catch((e: unknown) => {
+      if (e instanceof HttpError && e.status === 404) return null;
+      throw e;
+    }),
+    ...earlier.map(fetchYear),
+  ]);
+  if (current !== null) return [current, ...rest];
+  return rest.length > 0 ? rest : [await fetchYear(year - 1)];
+}
+
 export const goodreads: SourceDefinition<Books, "goodreads"> = {
   id: "goodreads",
   intervalMinutes: 180,
@@ -277,9 +295,9 @@ export const goodreads: SourceDefinition<Books, "goodreads"> = {
       .catch(() => new Map<string, string>());
     // Goodreads sometimes leaves a request unanswered; one retry turns most
     // of those into a normal sync. The read widget isn't retried: it's optional.
-    const [readingJs, ...yearPages] = await Promise.all([
+    const [readingJs, yearPages] = await Promise.all([
       fetchTextRetrying(fetch, shelfWidgetUrl(userId, "currently-reading", 50, "date_added", now)),
-      ...yearsToFetch(now).map((year) => fetchTextRetrying(fetch, yearInBooksUrl(userId, year))),
+      fetchYearPages(fetch, userId, now),
     ]);
     const stored = booksSchema.safeParse(previous);
     const books = mergeBooks({
